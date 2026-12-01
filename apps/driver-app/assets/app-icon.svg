@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="green" x2="1" y2="1">
+      <stop stop-color="#07583D"/>
+      <stop offset="1" stop-color="#10AB65"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#green)"/>
+  <g fill="none" stroke="#fff" stroke-width="38" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="512" cy="370" r="222"/>
+    <circle cx="512" cy="370" r="64"/>
+    <path d="M298 312 452 350M726 312 572 350M512 434V592"/>
+  </g>
+  <rect x="120" y="704" width="784" height="212" rx="52" fill="#fff"/>
+  <image x="204" y="755" width="616" height="111" preserveAspectRatio="xMidYMid meet" xlink:href="gopark-logo.png"/>
+</svg>
