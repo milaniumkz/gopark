@@ -1,7 +1,7 @@
 name: gopark_manager_app
 description: GoPark manager mobile application
 publish_to: "none"
-version: 1.0.0+2026112002
+version: 1.0.1+2026120102
 
 environment:
   sdk: ">=3.4.0 <4.0.0"
