@@ -6,7 +6,7 @@ import { AsyncState } from "../ui/AsyncState";
 import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { useAuth } from "../ui/AuthContext";
 import { downloadCsv } from "../lib/utils";
-import { VEHICLE_MAKE_OPTIONS, getVehicleModelOptions } from "../lib/vehicleCatalog";
+import { useVehicleCatalog } from "../hooks/useVehicleCatalog";
 import { patchJson } from "../lib/api";
 import { formatCurrency, formatDateOnly, formatRepairPeriodLabel, getIncidentPriorityLabel, getPaymentProviderLabel, getStatusLabel, getStatusTone } from "../lib/utils";
 import { StatCard } from "../ui/StatCard";
@@ -31,6 +31,7 @@ function getContractStatusLabel(status: string): string {
 }
 
 export function VehicleDetailPage() {
+  const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const { carId } = useParams<{ carId: string }>();
   const [editPlateNumber, setEditPlateNumber] = useState("");
@@ -87,7 +88,7 @@ export function VehicleDetailPage() {
     ? (contractMap.get(api.data.activeContractId) ?? "Договор привязан")
     : "Нет договора";
   const canEditVehicle = hasCrmCapability(session.requestUserRole, "create-car", session.managerLevel);
-  const editModelOptions = getVehicleModelOptions(editMake);
+  const editModelOptions = getModelOptions(editMake);
   const canUpdateIncident = ["owner", "admin", "finance", "manager", "operator"].includes(session.requestUserRole);
 
   useEffect(() => {
@@ -363,7 +364,7 @@ export function VehicleDetailPage() {
                   <input list="vehicle-detail-make-options" value={editMake} onChange={(event) => setEditMake(event.target.value)} placeholder="Марка" />
                   <input list="vehicle-detail-model-options" value={editModel} onChange={(event) => setEditModel(event.target.value)} placeholder="Модель" />
                   <datalist id="vehicle-detail-make-options">
-                    {VEHICLE_MAKE_OPTIONS.map((item) => <option key={item} value={item} />)}
+                    {makeOptions.map((item) => <option key={item} value={item} />)}
                   </datalist>
                   <datalist id="vehicle-detail-model-options">
                     {editModelOptions.map((item) => <option key={item} value={item} />)}

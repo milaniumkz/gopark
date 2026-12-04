@@ -1,3 +1,4 @@
+import { VehicleCatalogModule } from "./modules/vehicle-catalog/vehicle-catalog.module.js";
 import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 import { HealthModule } from "./modules/health/health.module.js";
@@ -55,6 +56,7 @@ import { SystemAuditInterceptor } from "./modules/audit/system-audit.interceptor
     UsersModule,
     ReportsModule,
     SettingsModule,
+    VehicleCatalogModule,
     ChatsModule,
     PartsModule,
     YandexModule,

@@ -1,3 +1,4 @@
+import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useSearchParams } from "react-router-dom";
@@ -10,7 +11,7 @@ import { AsyncState } from "../ui/AsyncState";
 import { useAuth } from "../ui/AuthContext";
 import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { ReadOnlyNotice } from "../ui/ReadOnlyNotice";
-import { VEHICLE_MAKE_OPTIONS, getVehicleModelOptions } from "../lib/vehicleCatalog";
+import { useVehicleCatalog } from "../hooks/useVehicleCatalog";
 import { ContractsIcon, FinanceIcon } from "../ui/CrmIcons";
 import type { ContractListItem, DriverListItem, UserAdminListItem, VehicleListItem } from "@gopark/contracts";
 
@@ -127,6 +128,7 @@ function toOptionalNumber(value: string): number | undefined {
 }
 
 export function ContractsPage() {
+  const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
@@ -286,7 +288,7 @@ export function ContractsPage() {
     () => calculatePayableDays(startDate, endDate, driverMode === "new" ? newDriverWeeklyDayOff : (driverWeekOffMap.get(driverId) ?? null)),
     [driverId, driverMode, newDriverWeeklyDayOff, driverWeekOffMap, endDate, startDate],
   );
-  const newCarModelOptions = getVehicleModelOptions(newCarMake);
+  const newCarModelOptions = getModelOptions(newCarMake);
   const calculatedInstallmentDay = useMemo(() => {
     if (!endDate) {
       return 15;
@@ -424,6 +426,10 @@ export function ContractsPage() {
 
   async function handleCreateContract(): Promise<void> {
 
+    if (!validateFormFields(quickFormRef.current)) {
+      setFormMessage("Заполните выделенные обязательные поля.");
+      return;
+    }
     if (driverMode === "existing" && !driverId) {
       setFormMessage("Выберите водителя или включите создание нового водителя.");
       quickFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -706,10 +712,15 @@ export function ContractsPage() {
         </div>
         <div className="filter-panel__grid">
           {canCreateContract && isCreatePanelOpen ? (
-            <div className="quick-form" ref={quickFormRef}>
+            <div className="quick-form contract-intake" ref={quickFormRef} onInputCapture={event => updateFormValidation(event.target)} onChangeCapture={event => updateFormValidation(event.target)}>
               <p className="quick-form__title">Новый договор</p>
               <p className="quick-form__meta">Введите номер, сумму договора, ежедневный платёж и даты. CRM построит ежедневный график до даты выплаты и пропустит личный выходной водителя.</p>
-              <div className="form-grid">
+              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input
+                  ref={contractNumberInputRef}
+                  value={contractNumber}
+                  readOnly title="Номер назначается автоматически при сохранении"
+                  placeholder="Номер договора"
+                /></label>
                 <select value={driverMode} onChange={(e) => setDriverMode(e.target.value as "existing" | "new")}>
                   <option value="existing">Выбрать водителя</option>
                   <option value="new">Создать нового водителя</option>
@@ -727,7 +738,7 @@ export function ContractsPage() {
                   ))}
                 </select>
                 {driverMode === "existing" ? (
-                  <select value={driverId} onChange={(e) => setDriverId(e.target.value)} disabled={!availableDrivers.length}>
+                  <label className="field-group"><span>Водитель *</span><select required value={driverId} onChange={(e) => setDriverId(e.target.value)} disabled={!availableDrivers.length}>
                     <option value="">Выберите водителя</option>
                     {availableDrivers.length ? (
                       availableDrivers.map((driver) => (
@@ -738,12 +749,12 @@ export function ContractsPage() {
                     ) : (
                       <option value="">Нет водителей</option>
                     )}
-                  </select>
+                  </select></label>
                 ) : (
                   <>
-                    <input value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" />
-                    <input value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" />
-                    <input value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" />
+                    <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
+                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label>
+                    <label className="field-group"><span>Телефон водителя *</span><input required value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
                     <input value={newDriverLicenseNumber} onChange={(e) => setNewDriverLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
                     <input value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
                     <input value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" />
@@ -766,7 +777,7 @@ export function ContractsPage() {
                 )}
                 {carMode === "existing" ? (
                   <>
-                    <select value={carId} onChange={(e) => setCarId(e.target.value)} disabled={!contractCars.length}>
+                    <label className="field-group"><span>Автомобиль *</span><select required value={carId} onChange={(e) => setCarId(e.target.value)} disabled={!contractCars.length}>
                       <option value="">Выберите автомобиль</option>
                       {contractCars.length ? (
                         contractCars.map((car) => (
@@ -777,19 +788,19 @@ export function ContractsPage() {
                       ) : (
                         <option value="">Нет доступных автомобилей</option>
                       )}
-                    </select>
+                    </select></label>
                     {selectedContractCar?.managerName ? (
                       <p className="panel-note">Бригадир машины: {selectedContractCar.managerName}</p>
                     ) : null}
                   </>
                 ) : (
                   <>
-                    <input value={newCarVin} onChange={(e) => setNewCarVin(e.target.value)} placeholder="VIN автомобиля" />
-                    <input value={newCarPlateNumber} onChange={(e) => setNewCarPlateNumber(e.target.value)} placeholder="Госномер автомобиля" />
-                    <input list="contract-car-make-options" value={newCarMake} onChange={(e) => setNewCarMake(e.target.value)} placeholder="Марка" />
-                    <input list="contract-car-model-options" value={newCarModel} onChange={(e) => setNewCarModel(e.target.value)} placeholder="Модель" />
+                    <label className="field-group"><span>VIN автомобиля *</span><input required value={newCarVin} onChange={(e) => setNewCarVin(e.target.value)} placeholder="VIN автомобиля" /></label>
+                    <label className="field-group"><span>Госномер автомобиля *</span><input required value={newCarPlateNumber} onChange={(e) => setNewCarPlateNumber(e.target.value)} placeholder="Госномер автомобиля" /></label>
+                    <label className="field-group"><span>Марка *</span><input required list="contract-car-make-options" value={newCarMake} onChange={(e) => setNewCarMake(e.target.value)} placeholder="Марка" /></label>
+                    <label className="field-group"><span>Модель *</span><input required list="contract-car-model-options" value={newCarModel} onChange={(e) => setNewCarModel(e.target.value)} placeholder="Модель" /></label>
                     <datalist id="contract-car-make-options">
-                      {VEHICLE_MAKE_OPTIONS.map((item) => <option key={item} value={item} />)}
+                      {makeOptions.map((item) => <option key={item} value={item} />)}
                     </datalist>
                     <datalist id="contract-car-model-options">
                       {newCarModelOptions.map((item) => <option key={item} value={item} />)}
@@ -799,14 +810,9 @@ export function ContractsPage() {
                     <input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" />
                   </>
                 )}
-                <input
-                  ref={contractNumberInputRef}
-                  value={contractNumber}
-                  readOnly title="Номер назначается автоматически при сохранении"
-                  placeholder="Номер договора"
-                />
-                <input value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} placeholder="Сумма договора" inputMode="numeric" />
-                <input value={installmentAmount} onChange={(e) => setInstallmentAmount(e.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" />
+
+                <label className="field-group"><span>Сумма договора *</span><input type="number" min="0.01" step="0.01" required value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
+                <label className="field-group"><span>Ежедневный платёж *</span><input type="number" min="0.01" step="0.01" required value={installmentAmount} onChange={(e) => setInstallmentAmount(e.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
                 <input value={monthlyInsuranceAmount} onChange={(e) => setMonthlyInsuranceAmount(e.target.value)} placeholder={insuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" />
                 <select value={insuranceMode} onChange={(e) => setInsuranceMode(e.target.value as "monthly" | "daily")}>
                   <option value="monthly">Страховка ежемесячно</option>
@@ -818,8 +824,8 @@ export function ContractsPage() {
                   <option value="daily">GPS ежедневно</option>
                 </select>
                 <input value={handoverMileage} onChange={(e) => setHandoverMileage(e.target.value)} placeholder="Пробег при выдаче" inputMode="numeric" />
-                <input value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Дата взятия авто" type="date" min="2020-01-01" />
-                <input value={endDate} onChange={(e) => setEndDate(e.target.value)} placeholder="Дата выплаты" type="date" min="2020-01-01" />
+                <label className="field-group"><span>Дата начала договора *</span><input required value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Дата взятия авто" type="date" min="2020-01-01" /></label>
+                <label className="field-group"><span>Дата окончания договора *</span><input required value={endDate} onChange={(e) => setEndDate(e.target.value)} placeholder="Дата выплаты" type="date" min={startDate || "2020-01-01"} /></label>
                 <div className="contract-document-row">
                   <label className="checkbox-row contract-document-row__check">
                     <input type="checkbox" checked={hasOsago} onChange={(event) => setHasOsago(event.target.checked)} />

@@ -2,6 +2,8 @@ import { Component, lazy, Suspense, type ReactElement, type ReactNode } from "re
 import { createBrowserRouter } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { AppLayout } from "./ui/AppLayout";
+const VehicleCatalogPage = lazy(() => import("./pages/VehicleCatalogPage").then(m => ({default:m.VehicleCatalogPage})));
+const DirectoriesPage = lazy(() => import("./pages/VehicleCatalogPage").then(m => ({default:m.DirectoriesPage})));
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
 const VehiclesPage = lazy(() => import("./pages/VehiclesPage").then((module) => ({ default: module.VehiclesPage })));
 const DriversPage = lazy(() => import("./pages/DriversPage").then((module) => ({ default: module.DriversPage })));
@@ -141,6 +143,8 @@ export const router = createBrowserRouter([
       { path: "audit", element: withRoleGate("audit", <AuditPage />) },
       { path: "outbox", element: withRoleGate("outbox", <OutboxPage />) },
       { path: "users", element: withRoleGate("users", <UsersPage />) },
+      { path: "directories", element: withRoleGate("vehicle-catalog", <DirectoriesPage />) },
+      { path: "directories/vehicles", element: withRoleGate("vehicle-catalog", <VehicleCatalogPage />) },
       { path: "settings", element: withRoleGate("settings", <SettingsPage />) },
     ],
   },

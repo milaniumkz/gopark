@@ -8030,3 +8030,15 @@ a {
   overflow-anchor: none;
 }
 .chat-new-messages { position: absolute; right: 16px; bottom: 12px; font-size: 16px; }
+
+.vehicle-catalog-grid { display:grid; grid-template-columns:minmax(260px,1fr) minmax(300px,1.5fr); gap:20px; align-items:start; }
+.vehicle-catalog-list { max-height:65vh; overflow:auto; }
+.vehicle-catalog-row { display:flex; align-items:center; gap:12px; padding:12px 8px; border-bottom:1px solid #e5e7eb; }
+.vehicle-catalog-row.is-selected { background:#edf7f1; border-radius:8px; }
+.vehicle-catalog-name { flex:1; text-align:left; }
+.catalog-error { color:#b42318; }
+@media (max-width:800px) { .vehicle-catalog-grid { grid-template-columns:1fr; } }
+
+.contract-intake .form-field-invalid { border:2px solid #d92d20 !important; background:#fff3f2; outline-color:#d92d20; }
+.contract-intake label[data-validation-error]::after { content:attr(data-validation-error); color:#b42318; font-size:13px; line-height:1.4; }
+.contract-intake .field-group { min-width:0; }

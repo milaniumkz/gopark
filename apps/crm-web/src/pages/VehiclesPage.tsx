@@ -10,7 +10,7 @@ import { AsyncState } from "../ui/AsyncState";
 import { useAuth } from "../ui/AuthContext";
 import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { ReadOnlyNotice } from "../ui/ReadOnlyNotice";
-import { VEHICLE_MAKE_OPTIONS, getVehicleModelOptions } from "../lib/vehicleCatalog";
+import { useVehicleCatalog } from "../hooks/useVehicleCatalog";
 import { CarIcon, DriversIcon, FinanceIcon } from "../ui/CrmIcons";
 import type { ContractListItem, DriverListItem, ManagerIncidentItem, PaymentListItem, UserAdminListItem, VehicleListItem } from "@gopark/contracts";
 
@@ -163,6 +163,7 @@ function matchesVehicleStatus(vehicle: VehicleListItem, selectedStatus: string):
 }
 
 export function VehiclesPage() {
+  const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
@@ -480,7 +481,7 @@ export function VehiclesPage() {
   ];
   const selectedCount = selectedVehicleIds.length;
   const allSelected = rows.length > 0 && selectedCount === rows.length;
-  const vehicleModelOptions = getVehicleModelOptions(make);
+  const vehicleModelOptions = getModelOptions(make);
   const calculatedTermMonths = useMemo(() => calculateTermMonthsFromDates(startDate, endDate), [endDate, startDate]);
   const payableDays = useMemo(
     () => calculatePayableDays(startDate, endDate, isCreatingDriverInline ? newDriverWeeklyDayOff : (driverWeekOffMap.get(assignDriverId) ?? null)),
@@ -1026,7 +1027,7 @@ export function VehiclesPage() {
                 <input list="vehicle-make-options" value={make} onChange={(e) => setMake(e.target.value)} placeholder="Марка" />
                 <input list="vehicle-model-options" value={model} onChange={(e) => setModel(e.target.value)} placeholder="Модель" />
                 <datalist id="vehicle-make-options">
-                  {VEHICLE_MAKE_OPTIONS.map((item) => <option key={item} value={item} />)}
+                  {makeOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <datalist id="vehicle-model-options">
                   {vehicleModelOptions.map((item) => <option key={item} value={item} />)}

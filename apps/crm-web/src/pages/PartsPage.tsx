@@ -17,10 +17,7 @@ import {
   formatDateTime,
   formatShortId,
 } from "../lib/utils";
-import {
-  VEHICLE_MAKE_OPTIONS,
-  getVehicleModelOptions,
-} from "../lib/vehicleCatalog";
+import { useVehicleCatalog } from "../hooks/useVehicleCatalog";
 
 type PartItem = {
   id: string;
@@ -108,6 +105,7 @@ function parseOptionalNumber(value: string): number | undefined {
 }
 
 export function PartsPage() {
+  const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
@@ -222,7 +220,7 @@ export function PartsPage() {
     }),
     { received: 0, written: 0, receiveCost: 0, writeCost: 0, unknown: 0 },
   );
-  const receiveModelOptions = getVehicleModelOptions(receiveMake);
+  const receiveModelOptions = getModelOptions(receiveMake);
   const vehicles = vehiclesApi.data ?? [];
   const normalizedQuery = query.trim().toLowerCase();
   const filteredParts = useMemo(
@@ -664,7 +662,7 @@ export function PartsPage() {
                       placeholder="Модель авто"
                     />
                     <datalist id="parts-car-make-options">
-                      {VEHICLE_MAKE_OPTIONS.map((item) => (
+                      {makeOptions.map((item) => (
                         <option key={item} value={item} />
                       ))}
                     </datalist>

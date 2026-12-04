@@ -749,3 +749,11 @@ model ManagerCalendarComment {
   @@index([date])
   @@map("manager_calendar_comments")
 }
+
+model VehicleCatalog {
+  id        String   @id
+  data      Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("vehicle_catalog")
+}
