@@ -1,3 +1,4 @@
+import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { matchesDriverSearch } from "./driver-search";
 import { DateRangePicker } from "../ui/DateRangePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -345,6 +346,10 @@ export function DriversPage() {
   }
 
   async function handleCreateDriver(): Promise<void> {
+    if (!validateFormFields(quickFormRef.current)) {
+      setFormMessage("Заполните выделенные обязательные поля.");
+      return;
+    }
     if (!firstName || !lastName || !phone) {
       setFormMessage("Заполните имя, фамилию и телефон.");
       quickFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -770,11 +775,11 @@ export function DriversPage() {
                 Закрыть
               </button>
             </div>
-            <div className="quick-form entity-modal__body" ref={quickFormRef}>
+            <div className="quick-form entity-modal__body contract-intake" ref={quickFormRef} onInputCapture={event => updateFormValidation(event.target)} onChangeCapture={event => updateFormValidation(event.target)}>
               <div className="form-grid">
-                <input ref={firstNameInputRef} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Имя" />
-                <input value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" />
-                <input value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" />
+                <label className="field-group"><span>Имя *</span><input required ref={firstNameInputRef} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Имя" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" /></label>
+                <label className="field-group"><span>Телефон *</span><input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" /></label>
                 <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
                 <input value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
                 <input

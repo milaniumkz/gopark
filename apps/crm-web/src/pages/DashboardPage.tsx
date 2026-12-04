@@ -1,7 +1,8 @@
+import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { DateRangePicker } from "../ui/DateRangePicker";
 import { Link } from "react-router-dom";
-import { useState } from "react";
+import { useState, useRef } from "react";
 import { useEffect, useMemo } from "react";
 import { hasCrmAccess, hasCrmCapability } from "../lib/crm-access";
 import type {
@@ -35,7 +36,7 @@ import {
   getUserRoleLabel,
   isPastDate,
 } from "../lib/utils";
-import { VEHICLE_MAKE_OPTIONS, getVehicleModelOptions } from "../lib/vehicleCatalog";
+import { useVehicleCatalog } from "../hooks/useVehicleCatalog";
 import { AsyncState } from "../ui/AsyncState";
 import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { ReadOnlyNotice } from "../ui/ReadOnlyNotice";
@@ -253,6 +254,8 @@ function getDashboardPeriodRange(period: "today" | "week" | "month" | "year"): {
 }
 
 export function DashboardPage() {
+  const quickFormRef = useRef<HTMLDivElement | null>(null);
+  const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const [period, setPeriod] = useState<"today" | "week" | "month" | "year">("today");
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
@@ -299,7 +302,7 @@ export function DashboardPage() {
   const [quickPlateNumber, setQuickPlateNumber] = useState("");
   const [quickMake, setQuickMake] = useState("");
   const [quickModel, setQuickModel] = useState("");
-  const quickModelOptions = getVehicleModelOptions(quickMake);
+  const quickModelOptions = getModelOptions(quickMake);
   const [quickCompanyName, setQuickCompanyName] = useState("");
   const [quickProductionYear, setQuickProductionYear] = useState("");
   const [quickMileage, setQuickMileage] = useState("");
@@ -777,6 +780,10 @@ export function DashboardPage() {
       return;
     }
 
+    if (!validateFormFields(quickFormRef.current)) {
+      setQuickCreateMessage("Заполните выделенные обязательные поля.");
+      return;
+    }
     if (!quickDriverFirstName || !quickDriverLastName || !quickDriverPhone) {
       setQuickCreateMessage("Заполните имя, фамилию и телефон водителя.");
       return;
@@ -1280,15 +1287,16 @@ export function DashboardPage() {
                 Закрыть
               </button>
             </div>
-            <div className="entity-modal__body quick-form">
+            <div className="entity-modal__body quick-form contract-intake" ref={quickFormRef} onInputCapture={event => updateFormValidation(event.target)} onChangeCapture={event => updateFormValidation(event.target)}>
               {!canUseQuickCreate ? (
                 <ReadOnlyNotice message="Для полного сценария нужны права на создание водителя, авто и договора." />
               ) : null}
+              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label></div>
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
-                <input value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" />
-                <input value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" />
-                <input value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" />
+                <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label>
+                <label className="field-group"><span>Телефон *</span><input required value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
                 <input value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" />
                 <input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Вод. удостоверение" />
                 <input value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Удостоверение личности" />
@@ -1313,12 +1321,12 @@ export function DashboardPage() {
               </div>
               <p className="quick-form__title">Автомобиль</p>
               <div className="form-grid">
-                <input value={quickVin} onChange={(event) => setQuickVin(event.target.value)} placeholder="VIN" />
-                <input value={quickPlateNumber} onChange={(event) => setQuickPlateNumber(event.target.value)} placeholder="Госномер" />
-                <input list="dashboard-car-make-options" value={quickMake} onChange={(event) => setQuickMake(event.target.value)} placeholder="Марка" />
-                <input list="dashboard-car-model-options" value={quickModel} onChange={(event) => setQuickModel(event.target.value)} placeholder="Модель" />
+                <label className="field-group"><span>VIN *</span><input required value={quickVin} onChange={(event) => setQuickVin(event.target.value)} placeholder="VIN" /></label>
+                <label className="field-group"><span>Госномер *</span><input required value={quickPlateNumber} onChange={(event) => setQuickPlateNumber(event.target.value)} placeholder="Госномер" /></label>
+                <label className="field-group"><span>Марка *</span><input required list="dashboard-car-make-options" value={quickMake} onChange={(event) => setQuickMake(event.target.value)} placeholder="Марка" /></label>
+                <label className="field-group"><span>Модель *</span><input required list="dashboard-car-model-options" value={quickModel} onChange={(event) => setQuickModel(event.target.value)} placeholder="Модель" /></label>
                 <datalist id="dashboard-car-make-options">
-                  {VEHICLE_MAKE_OPTIONS.map((item) => <option key={item} value={item} />)}
+                  {makeOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <datalist id="dashboard-car-model-options">
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
@@ -1336,9 +1344,8 @@ export function DashboardPage() {
               </div>
               <p className="quick-form__title">Договор</p>
               <div className="form-grid">
-                <input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" />
-                <input value={quickPrincipalAmount} onChange={(event) => setQuickPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" />
-                <input value={quickDailyPayment} onChange={(event) => setQuickDailyPayment(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" />
+                <label className="field-group"><span>Сумма договора *</span><input type="number" min="0.01" step="0.01" required value={quickPrincipalAmount} onChange={(event) => setQuickPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
+                <label className="field-group"><span>Ежедневный платёж *</span><input type="number" min="0.01" step="0.01" required value={quickDailyPayment} onChange={(event) => setQuickDailyPayment(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
                 <input value={quickInsuranceAmount} onChange={(event) => setQuickInsuranceAmount(event.target.value)} placeholder={quickInsuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" />
                 <select value={quickInsuranceMode} onChange={(event) => setQuickInsuranceMode(event.target.value as "monthly" | "daily")}>
                   <option value="monthly">Страховка ежемесячно</option>
@@ -1354,17 +1361,17 @@ export function DashboardPage() {
                     <input type="checkbox" checked={quickHasOsago} onChange={(event) => setQuickHasOsago(event.target.checked)} />
                     <span>ОСАГО</span>
                   </label>
-                  <input value={quickOsagoStartDate} onChange={(event) => setQuickOsagoStartDate(event.target.value)} type="date" aria-label="Дата начала ОСАГО" disabled={!quickHasOsago} />
+                  <label className="field-group"><span>Дата начала ОСАГО</span><input required={quickHasOsago} value={quickOsagoStartDate} onChange={(event) => setQuickOsagoStartDate(event.target.value)} type="date" aria-label="Дата начала ОСАГО" disabled={!quickHasOsago} /></label>
                 </div>
                 <div className="contract-document-row">
                   <label className="checkbox-row contract-document-row__check">
                     <input type="checkbox" checked={quickHasCasco} onChange={(event) => setQuickHasCasco(event.target.checked)} />
                     <span>КАСКО</span>
                   </label>
-                  <input value={quickCascoStartDate} onChange={(event) => setQuickCascoStartDate(event.target.value)} type="date" aria-label="Дата начала КАСКО" disabled={!quickHasCasco} />
+                  <label className="field-group"><span>Дата начала КАСКО</span><input required={quickHasCasco} value={quickCascoStartDate} onChange={(event) => setQuickCascoStartDate(event.target.value)} type="date" aria-label="Дата начала КАСКО" disabled={!quickHasCasco} /></label>
                 </div>
-                <input value={quickStartDate} onChange={(event) => setQuickStartDate(event.target.value)} type="date" min="2020-01-01" />
-                <input value={quickEndDate} onChange={(event) => setQuickEndDate(event.target.value)} type="date" min="2020-01-01" />
+                <label className="field-group"><span>Дата начала договора *</span><input required value={quickStartDate} onChange={(event) => setQuickStartDate(event.target.value)} type="date" min="2020-01-01" /></label>
+                <label className="field-group"><span>Дата окончания договора *</span><input required value={quickEndDate} onChange={(event) => setQuickEndDate(event.target.value)} type="date" min={quickStartDate || "2020-01-01"} /></label>
               </div>
               <p className="panel-note">
                 Дата выплаты считается автоматически из суммы и ежедневного платежа: {quickTermMonths > 0 ? formatContractTerm(quickStartDate, quickEndDate) : "укажите сумму и платёж"}.

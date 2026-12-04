@@ -53,6 +53,7 @@ const routeIcons: Record<CrmRouteKey, typeof DashboardIcon> = {
   outbox: OutboxIcon,
   users: UsersSettingsIcon,
   settings: SettingsIcon,
+  "vehicle-catalog": CarIcon,
 };
 
 const roleLabels: Record<string, string> = {

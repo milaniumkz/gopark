@@ -7,3 +7,5 @@ export * from "./manager-app.js";
 export * from "./contracts.js";
 export * from "./service-payments.js";
 export * from "./service-costs.js";
+
+export * from "./vehicle-catalog.js";

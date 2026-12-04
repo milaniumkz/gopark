@@ -28,7 +28,8 @@ export type CrmRouteKey =
   | "audit"
   | "outbox"
   | "users"
-  | "settings";
+  | "settings"
+  | "vehicle-catalog";
 
 export interface CrmNavigationItem {
   key: CrmRouteKey;
@@ -79,6 +80,7 @@ export const crmAccessMatrix: Record<CrmRouteKey, readonly WebRole[]> = {
   audit: ["owner", "admin", "auditor"],
   outbox: ["owner", "admin", "finance", "auditor"],
   users: ["owner", "admin", "auditor"],
+  "vehicle-catalog": ["owner", "admin", "finance", "manager", "operator", "auditor"],
   settings: ["owner", "admin", "finance"],
 };
 
@@ -112,6 +114,7 @@ export const crmAccessBlocks: CrmNavigationItem[] = [
   { key: "audit", label: "События", to: "/audit" },
   { key: "outbox", label: "Очередь событий", to: "/outbox" },
   { key: "users", label: "Пользователи", to: "/users" },
+  { key: "vehicle-catalog", label: "Справочники", to: "/directories" },
   { key: "settings", label: "Настройки", to: "/settings" },
 ];
 
@@ -154,6 +157,7 @@ export const crmNavigationItems: CrmNavigationItem[] = [
   { key: "audit", label: "События", to: "/audit" },
   { key: "outbox", label: "Очередь событий", to: "/outbox" },
   { key: "users", label: "Пользователи", to: "/users" },
+  { key: "vehicle-catalog", label: "Справочники", to: "/directories" },
   { key: "settings", label: "Настройки", to: "/settings" },
 ];
 
@@ -179,7 +183,7 @@ export function hasCrmAccess(
   const accessKey = customRoleKey?.trim() || role;
   const customRoutes = roleAccess?.[accessKey];
   if (Array.isArray(customRoutes)) {
-    return customRoutes.includes(routeKey);
+    return customRoutes.includes(routeKey) || (routeKey === "vehicle-catalog" && customRoutes.includes("settings"));
   }
 
   return crmAccessMatrix[routeKey].includes(role);
