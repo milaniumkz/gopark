@@ -1,3 +1,4 @@
+import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -128,6 +129,7 @@ function toOptionalNumber(value: string): number | undefined {
 }
 
 export function ContractsPage() {
+  const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -503,7 +505,7 @@ export function ContractsPage() {
     const resolvedDriverId = resolvedDriver?.id ?? driverId;
     const resolvedCarId = resolvedCar?.id ?? carId;
 
-    await createContract.mutate({
+    const createdContract = await createContract.mutate({
       driverId: resolvedDriverId,
       carId: resolvedCarId,
       principalAmount: Number(principalAmount),
@@ -523,6 +525,7 @@ export function ContractsPage() {
       startDate,
       endDate,
     });
+    setPrintContractId(createdContract.id);
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.delete("driverId");
     nextSearchParams.delete("carId");
@@ -639,6 +642,7 @@ export function ContractsPage() {
 
   return (
     <section className="page-stack contracts-page">
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">

@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, InternalServerErrorException } from "@
 import type { ContractDetail, ContractListItem } from "@gopark/contracts";
 import {
   makeContractRepository,
+  makeUserRepository,
   makeDriverRepository,
   makeSettingsRepository,
 } from "../../common/application/repository.factory.js";
@@ -27,6 +28,7 @@ function assertReasonableContractDate(value: string | null | undefined, label: s
 
 @Injectable()
 export class ContractsService {
+  private readonly userRepository = makeUserRepository();
   private readonly repository: ContractRepository = makeContractRepository();
   private readonly driverRepository: DriverRepository = makeDriverRepository();
   private readonly settingsRepository: SettingsRepository = makeSettingsRepository();
@@ -62,8 +64,11 @@ export class ContractsService {
     await this.assertCarAmountLimit(input.carId, input.principalAmount);
     await this.assertDailyScheduleCoverage(input.driverId, input.startDate, input.endDate, input.financedAmount, input.installmentAmount);
 
+    const creator = currentUser ? await this.userRepository.findByRequestPrincipal(currentUser.id, currentUser.role) : null;
     const contract = await this.repository.create({
       ...input,
+      createdByUserId: creator?.id ?? null,
+      createdByName: creator ? [creator.lastName, creator.firstName, creator.middleName].filter(Boolean).join(" ") || creator.displayName : null,
       termMonths: this.calculateTermMonthsFromDates(input.startDate, input.endDate),
       installmentDay: await this.resolveInstallmentDay(input.installmentDay),
     });

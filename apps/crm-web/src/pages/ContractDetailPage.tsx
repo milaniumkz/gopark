@@ -1,3 +1,4 @@
+import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { calculateContractEndDate, formatContractTerm } from "../lib/contract-term";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
@@ -36,6 +37,7 @@ function formatObligationBreakdown(item: ContractDetail["schedule"][number]): st
 }
 
 export function ContractDetailPage() {
+  const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { session } = useAuth();
   const { contractId } = useParams<{ contractId: string }>();
   const [editContractNumber, setEditContractNumber] = useState("");
@@ -223,6 +225,7 @@ export function ContractDetailPage() {
 
   return (
     <section className="page-stack contract-detail-page">
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} canPrepare={canEditContract} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -251,7 +254,7 @@ export function ContractDetailPage() {
             <Link className="button-link" to="/contracts">
               К договорам
             </Link>
-            {api.data ? <button onClick={handleExport}>Скачать CSV</button> : null}
+            {api.data ? <><button onClick={() => setPrintContractId(api.data!.id)}>Документы / печать</button><button onClick={handleExport}>Скачать CSV</button></> : null}
           </div>
         </div>
       </div>

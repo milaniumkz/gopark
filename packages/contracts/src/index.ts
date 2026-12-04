@@ -9,3 +9,5 @@ export * from "./service-payments.js";
 export * from "./service-costs.js";
 
 export * from "./vehicle-catalog.js";
+export * from "./contract-print.js";
+export * from "./contract-print-defaults.js";

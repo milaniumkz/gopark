@@ -152,6 +152,7 @@ model User {
   firstName       String      @map("first_name")
   lastName        String      @map("last_name")
   middleName      String?     @map("middle_name")
+  contractPrintProfile Json? @map("contract_print_profile")
   mfaEnabled      Boolean     @default(false) @map("mfa_enabled")
   lastLoginAt     DateTime?   @map("last_login_at")
   createdAt       DateTime    @default(now()) @map("created_at")
@@ -213,6 +214,7 @@ model Driver {
   phone          String          @unique
   nearestRelativePhone String?   @map("nearest_relative_phone")
   companyName    String?         @map("company_name")
+  contractPrintProfile Json? @map("contract_print_profile")
   licenseNumber  String?         @map("license_number")
   passportNumber String?         @map("passport_number")
   weeklyDayOff   String?         @map("weekly_day_off")
@@ -430,6 +432,9 @@ model Contract {
   termMonths        Int            @map("term_months")
   startDate         DateTime       @map("start_date")
   endDate           DateTime?      @map("end_date")
+  createdByUserId   String? @db.Uuid @map("created_by_user_id")
+  createdByName     String? @map("created_by_name")
+  printDetails      Json? @map("print_details")
   version           Int            @default(1)
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")
@@ -756,4 +761,11 @@ model VehicleCatalog {
   updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("vehicle_catalog")
+}
+
+model ContractDocumentTemplates {
+  id String @id
+  data Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("contract_document_templates")
 }

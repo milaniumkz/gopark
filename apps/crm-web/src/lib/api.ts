@@ -161,3 +161,13 @@ export async function patchJson<TResponse, TBody>(path: string, body: TBody): Pr
 
   return parseJsonOrNull<TResponse>(response);
 }
+
+/** Binary requests share session refresh and error handling with JSON calls. */
+export async function fetchPdf(path: string, body?: unknown): Promise<Blob> {
+  const response = await fetchWithAuth(path, body === undefined ? {} : {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+  });
+  await ensureOk(response);
+  if (!(response.headers.get("content-type") ?? "").includes("application/pdf")) throw new Error("Сервер вернул некорректный документ PDF");
+  return response.blob();
+}
