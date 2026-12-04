@@ -779,7 +779,7 @@ export function DriversPage() {
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required ref={firstNameInputRef} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Имя" /></label>
                 <label className="field-group"><span>Фамилия *</span><input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" /></label>
-                <label className="field-group"><span>Телефон *</span><input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" /></label>
+                <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" /></label>
                 <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
                 <input value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
                 <input

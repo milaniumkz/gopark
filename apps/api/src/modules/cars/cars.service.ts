@@ -1,4 +1,4 @@
-import { Injectable } from "@nestjs/common";
+import { ConflictException, Injectable } from "@nestjs/common";
 import type { VehicleDetail, VehicleListItem } from "@gopark/contracts";
 import { makeCarRepository } from "../../common/application/repository.factory.js";
 import type { CarRepository } from "../../common/repositories/index.js";
@@ -34,7 +34,9 @@ export class CarsService {
   }
 
   async create(input: CreateCarDto, currentUser?: RequestUser | null): Promise<VehicleListItem> {
-    const car = await this.repository.create(input);
+    let car: VehicleListItem;
+    try { car = await this.repository.create(input); }
+    catch (error) { throwCarConflict(error); throw error; }
     await this.auditLogService.write("car.created", "car", car.id, {
       afterData: {
         actor: currentUser ? serializeAuditActor(currentUser) : null,
@@ -74,4 +76,10 @@ function serializeAuditActor(currentUser: RequestUser): Record<string, unknown> 
     managerLevel: currentUser.managerLevel ?? null,
     customRoleKey: currentUser.customRoleKey ?? null,
   };
+}
+
+export function throwCarConflict(error: unknown): void {
+  if (!error || typeof error !== "object" || !("code" in error) || error.code !== "P2002") return;
+  const target = String((error as {meta?:{target?:unknown}}).meta?.target ?? "");
+  throw new ConflictException(target.includes("vin") ? "Автомобиль с таким VIN уже существует. Проверьте его карточку." : "Автомобиль с таким госномером уже существует. Проверьте его карточку.");
 }
