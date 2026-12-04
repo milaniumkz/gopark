@@ -43,6 +43,9 @@ export class DriversService {
   }
 
   async create(input: CreateDriverDto, currentUser?: RequestUser | null): Promise<DriverListItem> {
+    const digits = typeof input.phone === "string" ? input.phone.replace(/\D/g, "") : "";
+    if (!input.firstName?.trim() || !input.lastName?.trim()) throw new BadRequestException("Заполните имя и фамилию водителя.");
+    if (typeof input.phone !== "string" || !/^\+?[\d() .-]+$/.test(input.phone.trim()) || !/^\d{9,15}$/.test(digits)) throw new BadRequestException("Укажите корректный телефон водителя: от 9 до 15 цифр.");
     try {
       const user = await this.userRepository.createDriverAccount({
         firstName: input.firstName.trim(),

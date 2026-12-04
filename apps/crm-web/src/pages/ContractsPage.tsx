@@ -758,7 +758,7 @@ export function ContractsPage() {
                   <>
                     <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
                     <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label>
-                    <label className="field-group"><span>Телефон водителя *</span><input required value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
+                    <label className="field-group"><span>Телефон водителя *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
                     <input value={newDriverLicenseNumber} onChange={(e) => setNewDriverLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
                     <input value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
                     <input value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" />

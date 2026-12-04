@@ -1,3 +1,4 @@
+import { saveContractIntake } from "../lib/contract-intake";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
@@ -160,9 +161,7 @@ function normalizeComparableValue(value: string | null | undefined): string {
   return (value ?? "").trim().replace(/\s+/g, "").toUpperCase();
 }
 
-function normalizePhoneValue(value: string | null | undefined): string {
-  return (value ?? "").replace(/[^\d+]/g, "");
-}
+
 
 function calculatePayableDays(startDate: string, endDate: string, weeklyDayOff?: string | null): number {
   if (!startDate || !endDate) {
@@ -290,6 +289,7 @@ export function DashboardPage() {
   const [payoutActionMessage, setPayoutActionMessage] = useState<string | null>(null);
   const [payoutActionError, setPayoutActionError] = useState<string | null>(null);
   const [isQuickCreateOpen, setIsQuickCreateOpen] = useState(false);
+  const quickCreateInFlight = useRef(false);
   const [quickCreateLoading, setQuickCreateLoading] = useState(false);
   const [quickCreateMessage, setQuickCreateMessage] = useState<string | null>(null);
   const [quickDriverFirstName, setQuickDriverFirstName] = useState("");
@@ -777,6 +777,7 @@ export function DashboardPage() {
   }, [quickDailyPayment, quickDriverWeeklyDayOff, quickEndDate, quickPrincipalAmount, quickStartDate]);
 
   async function handleQuickCreateDriverCarContract(): Promise<void> {
+    if (quickCreateInFlight.current) return;
     if (!canUseQuickCreate) {
       setQuickCreateMessage("Для этого действия нужны права на создание водителя, авто и договора.");
       return;
@@ -802,34 +803,12 @@ export function DashboardPage() {
     }
 
 
-    const normalizedPhone = normalizePhoneValue(quickDriverPhone);
-    const existingDriver = (driversApi.data ?? []).find((driver) => normalizePhoneValue(driver.phone) === normalizedPhone);
-
-    const normalizedVin = normalizeComparableValue(quickVin);
-    const normalizedPlateNumber = normalizeComparableValue(quickPlateNumber);
-    const existingVehicle = (vehiclesApi.data ?? []).find(
-      (vehicle) => normalizeComparableValue(vehicle.vin) === normalizedVin || normalizeComparableValue(vehicle.plateNumber) === normalizedPlateNumber,
-    );
-    if (existingVehicle) {
-      setQuickCreateMessage(`Авто с таким VIN или госномером уже есть: ${existingVehicle.plateNumber}. Используйте существующую карточку авто.`);
-      return;
-    }
-
-
+    quickCreateInFlight.current = true;
     setQuickCreateLoading(true);
     setQuickCreateMessage(null);
     try {
-      const driver = existingDriver ?? await postJson<DriverListItem, {
-          firstName: string;
-          lastName: string;
-          phone: string;
-          nearestRelativePhone?: string;
-          licenseNumber?: string;
-          passportNumber?: string;
-          companyName?: string;
-          weeklyDayOff?: string;
-          managerId?: string;
-        }>("drivers", {
+      const { driver, car, contract, reusedDriver } = await saveContractIntake({
+        driver: {
           firstName: quickDriverFirstName,
           lastName: quickDriverLastName,
           phone: quickDriverPhone,
@@ -839,17 +818,8 @@ export function DashboardPage() {
           companyName: quickCompanyName || undefined,
           weeklyDayOff: quickDriverWeeklyDayOff || undefined,
           managerId: quickManagerId || undefined,
-        });
-
-      const car = await postJson<VehicleListItem, {
-        vin: string;
-        plateNumber: string;
-        make: string;
-        model: string;
-        companyName?: string;
-        productionYear?: number;
-        mileage?: number;
-      }>("cars", {
+        },
+        car: {
         vin: quickVin,
         plateNumber: quickPlateNumber,
         make: quickMake,
@@ -857,30 +827,8 @@ export function DashboardPage() {
         companyName: quickCompanyName || undefined,
         productionYear: quickProductionYear ? Number(quickProductionYear) : undefined,
         mileage: toOptionalNumber(quickMileage),
-      });
-
-      const contract = await postJson<ContractListItem, {
-        driverId: string;
-        carId: string;
-          principalAmount: number;
-        financedAmount: number;
-        installmentAmount: number;
-        monthlyInsuranceAmount?: number;
-        monthlyGpsAmount?: number;
-        insuranceBillingMode?: "monthly" | "daily";
-        gpsBillingMode?: "monthly" | "daily";
-        handoverMileage?: number;
-        hasOsago?: boolean;
-        osagoStartDate?: string;
-        hasCasco?: boolean;
-        cascoStartDate?: string;
-        installmentDay: number;
-        termMonths: number;
-        startDate: string;
-        endDate: string;
-      }>("contracts", {
-        driverId: driver.id,
-        carId: car.id,
+        },
+        contract: {
         principalAmount: Number(quickPrincipalAmount),
         financedAmount: Number(quickPrincipalAmount),
         installmentAmount: Number(quickDailyPayment),
@@ -897,6 +845,14 @@ export function DashboardPage() {
         termMonths: quickTermMonths,
         startDate: quickStartDate,
         endDate: quickEndDate,
+        },
+      }, {
+        drivers: () => fetchJson<DriverListItem[]>("drivers"),
+        cars: () => fetchJson<VehicleListItem[]>("cars"),
+        contracts: () => fetchJson<ContractListItem[]>("contracts"),
+        createDriver: input => postJson<DriverListItem, typeof input>("drivers", input),
+        createCar: input => postJson<VehicleListItem, typeof input>("cars", input),
+        createContract: input => postJson<ContractListItem, typeof input>("contracts", input),
       });
 
       setIsQuickCreateOpen(false);
@@ -904,7 +860,7 @@ export function DashboardPage() {
       await Promise.all([driversApi.refetch(), vehiclesApi.refetch(), contractsApi.refetch()]);
       setQuickCreateMessage(
         [
-          existingDriver ? `Водитель найден: ${driver.fullName}.` : `Водитель добавлен: ${driver.fullName}.`,
+          reusedDriver ? `Водитель найден: ${driver.fullName}.` : `Водитель добавлен: ${driver.fullName}.`,
           `Автомобиль добавлен: ${car.plateNumber} (${car.make} ${car.model}).`,
           `Договор добавлен: ${contract.contractNumber}.`,
           `Связка готова: ${driver.fullName} закреплён за авто ${car.plateNumber} по договору ${contract.contractNumber}.`,
@@ -941,6 +897,7 @@ export function DashboardPage() {
     } catch (quickCreateError) {
       setQuickCreateMessage(quickCreateError instanceof Error ? quickCreateError.message : "Не удалось создать водителя, авто и договор.");
     } finally {
+      quickCreateInFlight.current = false;
       setQuickCreateLoading(false);
     }
   }
@@ -1301,7 +1258,7 @@ export function DashboardPage() {
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
                 <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label>
-                <label className="field-group"><span>Телефон *</span><input required value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
+                <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
                 <input value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" />
                 <input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Вод. удостоверение" />
                 <input value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Удостоверение личности" />
