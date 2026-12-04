@@ -1,3 +1,4 @@
+import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { DateRangePicker } from "../ui/DateRangePicker";
@@ -254,6 +255,7 @@ function getDashboardPeriodRange(period: "today" | "week" | "month" | "year"): {
 }
 
 export function DashboardPage() {
+  const [printContractId, setPrintContractId] = useState<string | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -897,6 +899,8 @@ export function DashboardPage() {
         endDate: quickEndDate,
       });
 
+      setIsQuickCreateOpen(false);
+      setPrintContractId(contract.id);
       await Promise.all([driversApi.refetch(), vehiclesApi.refetch(), contractsApi.refetch()]);
       setQuickCreateMessage(
         [
@@ -1210,6 +1214,7 @@ export function DashboardPage() {
 
   return (
     <section className="page-stack dashboard-page">
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">

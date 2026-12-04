@@ -264,8 +264,12 @@ try {
     p.partMovement.findFirst({select:{requesterCompany:true,incidentId:true,expenseId:true}}),
     p.managerCalendarComment.findFirst({select:{id:true}}),
     p.car.count({where:{status:"written_off"}}),
+    p.contractDocumentTemplates.count(),
+    p.contract.findFirst({select:{createdByUserId:true,createdByName:true,printDetails:true}}),
+    p.user.findFirst({select:{contractPrintProfile:true}}),
+    p.driver.findFirst({select:{contractPrintProfile:true}}),
   ]);
-  console.log("Service, inventory and manager calendar database reads OK");
+  console.log("Service, inventory, manager calendar and contract print database reads OK");
 } finally { await p.$disconnect(); }
 JS
     docker exec gopark-crm-web sha256sum /usr/share/nginx/html/index.html

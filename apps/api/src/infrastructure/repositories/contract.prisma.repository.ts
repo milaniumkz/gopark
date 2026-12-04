@@ -1,3 +1,4 @@
+import type { CreateContractRecord } from "../../common/repositories/contract.repository.js";
 import { openPrincipalAmount as getOpenObligationAmount } from "../../common/contracts/principal-debt.js";
 import { BadRequestException } from "@nestjs/common";
 import { buildInstallmentSchedule } from "../../common/contracts/installment-schedule.js";
@@ -504,7 +505,7 @@ export class ContractPrismaRepository implements ContractRepository {
     return nextContractNumber(contracts.map((item: { contractNumber: string }) => item.contractNumber));
   }
 
-  async create(input: CreateContractDto): Promise<ContractListItem> {
+  async create(input: CreateContractRecord): Promise<ContractListItem> {
     const prisma = this.prisma.client;
     const installmentDay = input.installmentDay ?? (new Date(`${input.endDate}T00:00:00.000Z`).getUTCDate() || 15);
     if (prisma) {
@@ -565,6 +566,8 @@ export class ContractPrismaRepository implements ContractRepository {
           data: {
             driverId: input.driverId,
             carId: input.carId,
+            createdByUserId: input.createdByUserId ?? null,
+            createdByName: input.createdByName ?? null,
             status: "active",
             contractNumber,
             principalAmount: input.principalAmount,

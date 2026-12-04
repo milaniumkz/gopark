@@ -2,6 +2,8 @@ import type { ContractDetail, ContractListItem } from "@gopark/contracts";
 import type { CreateContractDto } from "../../modules/contracts/dto/create-contract.dto.js";
 import type { UpdateContractDto } from "../../modules/contracts/dto/update-contract.dto.js";
 
+export type CreateContractRecord = CreateContractDto & { createdByUserId?: string | null; createdByName?: string | null };
+
 export interface ContractRepository {
   list(): Promise<ContractListItem[]>;
   listByCompany(companyName: string): Promise<ContractListItem[]>;
@@ -10,7 +12,7 @@ export interface ContractRepository {
   getActiveByDriver(driverId: string): Promise<ContractDetail | null>;
   getMaxIssuedAmountByCar(carId: string): Promise<number>;
   getNextNumber(): Promise<string>;
-  create(input: CreateContractDto): Promise<ContractListItem>;
+  create(input: CreateContractRecord): Promise<ContractListItem>;
   update(contractId: string, input: UpdateContractDto): Promise<ContractDetail | null>;
   updateStatus(contractId: string, status: ContractListItem["status"]): Promise<ContractDetail | null>;
 }

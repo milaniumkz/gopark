@@ -67,7 +67,7 @@ const roleLabels: Record<string, string> = {
 
 export function AppLayout() {
   const location = useLocation();
-  const isCompactWorkspace = ["/service", "/parts"].includes(
+  const isCompactWorkspace = location.pathname.startsWith("/directories") || ["/service", "/parts"].includes(
     location.pathname.replace(/\/+$/, ""),
   );
   const [stoMobileMenuOpen, setStoMobileMenuOpen] = useState(false);

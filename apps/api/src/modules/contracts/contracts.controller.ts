@@ -1,4 +1,6 @@
-import { Body, Controller, ForbiddenException, Get, Param, Patch, Post } from "@nestjs/common";
+import type { ContractPrintEditableFields } from "@gopark/contracts";
+import { ContractPrintService } from "./contract-print.service.js";
+import { Body, Controller, ForbiddenException, NotFoundException, StreamableFile, Get, Param, Patch, Post } from "@nestjs/common";
 import type { ContractDetail, ContractListItem } from "@gopark/contracts";
 import { makeCarRepository, makeDriverRepository, makeUserRepository } from "../../common/application/repository.factory.js";
 import type { CarRepository, DriverRepository, UserRepository } from "../../common/repositories/index.js";
@@ -22,7 +24,7 @@ export class ContractsController {
   private readonly carRepository: CarRepository = makeCarRepository();
   private readonly userRepository: UserRepository = makeUserRepository();
 
-  constructor(private readonly contractsService: ContractsService) {}
+  constructor(private readonly contractsService: ContractsService, private readonly printing: ContractPrintService) {}
 
   @Get()
   @Roles("owner", "admin", "finance", "manager", "auditor")
@@ -81,6 +83,29 @@ export class ContractsController {
       matchesCompanyScope(currentUser, driver?.companyName)
       || matchesCompanyScope(currentUser, car?.companyName)
     ) ? row : null;
+  }
+
+  @Get(":contractId/print-data")
+  @Roles("owner", "admin", "finance", "auditor", "manager")
+  async preparePrint(@Param("contractId") id: string, @CurrentUser() user: RequestUser | null) {
+    if (!await this.getContract(id,user)) throw new NotFoundException("Договор не найден");
+    return this.printing.prepare(id,user);
+  }
+
+  @Post(":contractId/print")
+  @Roles("owner", "admin", "finance", "manager")
+  async print(@Param("contractId") id: string, @Body() input: ContractPrintEditableFields, @CurrentUser() user: RequestUser | null) {
+    await assertSeniorManagerOperationalWrite(this.userRepository,user);
+    if (!await this.getContract(id,user)) throw new NotFoundException("Договор не найден");
+    const pdf=await this.printing.saveAndRender(id,input,user);
+    return new StreamableFile(pdf,{type:"application/pdf",disposition:`attachment; filename="gopark-contract-${id}.pdf"`});
+  }
+
+  @Get(":contractId/documents.pdf")
+  @Roles("owner", "admin", "finance", "auditor", "manager")
+  async downloadPrint(@Param("contractId") id: string, @CurrentUser() user: RequestUser | null) {
+    if (!await this.getContract(id,user)) throw new NotFoundException("Договор не найден");
+    return new StreamableFile(await this.printing.download(id),{type:"application/pdf",disposition:`attachment; filename="gopark-contract-${id}.pdf"`});
   }
 
   @Post()

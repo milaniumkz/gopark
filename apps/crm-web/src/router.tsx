@@ -2,6 +2,7 @@ import { Component, lazy, Suspense, type ReactElement, type ReactNode } from "re
 import { createBrowserRouter } from "react-router-dom";
 import { Navigate } from "react-router-dom";
 import { AppLayout } from "./ui/AppLayout";
+const ContractTemplatesPage = lazy(() => import("./pages/ContractTemplatesPage").then(module => ({ default: module.ContractTemplatesPage })));
 const VehicleCatalogPage = lazy(() => import("./pages/VehicleCatalogPage").then(m => ({default:m.VehicleCatalogPage})));
 const DirectoriesPage = lazy(() => import("./pages/VehicleCatalogPage").then(m => ({default:m.DirectoriesPage})));
 const DashboardPage = lazy(() => import("./pages/DashboardPage").then((module) => ({ default: module.DashboardPage })));
@@ -144,6 +145,7 @@ export const router = createBrowserRouter([
       { path: "outbox", element: withRoleGate("outbox", <OutboxPage />) },
       { path: "users", element: withRoleGate("users", <UsersPage />) },
       { path: "directories", element: withRoleGate("vehicle-catalog", <DirectoriesPage />) },
+      { path: "directories/contracts", element: withRoleGate("vehicle-catalog", <ContractTemplatesPage />) },
       { path: "directories/vehicles", element: withRoleGate("vehicle-catalog", <VehicleCatalogPage />) },
       { path: "settings", element: withRoleGate("settings", <SettingsPage />) },
     ],

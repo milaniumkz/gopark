@@ -1,3 +1,6 @@
+import { ContractTemplatesController } from "./contract-templates.controller.js";
+import { ContractTemplatesService } from "./contract-templates.service.js";
+import { ContractPrintService } from "./contract-print.service.js";
 import { Module } from "@nestjs/common";
 import { ContractsController } from "./contracts.controller.js";
 import { ContractsService } from "./contracts.service.js";
@@ -6,7 +9,7 @@ import { AuditModule } from "../audit/audit.module.js";
 
 @Module({
   imports: [FinanceWorkflowModule, AuditModule],
-  controllers: [ContractsController],
-  providers: [ContractsService],
+  controllers: [ContractsController, ContractTemplatesController],
+  providers: [ContractsService, ContractTemplatesService, ContractPrintService],
 })
 export class ContractsModule {}

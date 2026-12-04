@@ -1,3 +1,4 @@
+import { DirectoriesShell } from "../ui/DirectoriesShell";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type { VehicleCatalog, VehicleCatalogChange } from "@gopark/contracts";
@@ -6,7 +7,7 @@ import { postJson } from "../lib/api";
 import { useAuth } from "../ui/AuthContext";
 
 export function DirectoriesPage() {
-  return <div className="page"><h1>Справочники</h1><article className="panel"><h2>Автомобили</h2><p>Марки и модели автомобилей</p><Link className="button" to="/directories/vehicles">Открыть справочник автомобилей</Link></article></div>;
+  return <DirectoriesShell title="Справочники" description="Единые настройки автомобилей и печатных документов"><div className="directory-cards"><article className="directory-card"><h2>Автомобили</h2><p>Марки и модели автомобилей</p><Link className="button" to="/directories/vehicles">Открыть автомобили</Link></article><article className="directory-card"><h2>Договор</h2><p>Тексты договоров и приложений для печати</p><Link className="button" to="/directories/contracts">Открыть договор</Link></article></div></DirectoriesShell>;
 }
 export function VehicleCatalogPage() {
   const api = useApiQuery<VehicleCatalog>("vehicle-catalog");
@@ -39,10 +40,7 @@ export function VehicleCatalogPage() {
     } catch (error) { setMessage(error instanceof Error ? error.message : "Не удалось сохранить справочник"); }
     finally { saving.current = false; setBusy(false); }
   }
-  return <div className="page">
-    <p><Link to="/directories">Справочники</Link> / Автомобили</p>
-    <h1>Справочник автомобилей</h1>
-    <p>Марки и модели для форм CRM. Уже оформленные автомобили и договоры сохраняют прежние данные.</p>
+  return <DirectoriesShell title="Справочник автомобилей" description="Марки и модели для форм CRM. Сохранённые автомобили и договоры сохраняют прежние данные.">
     {api.loading && !api.data ? <article className="panel">Загрузка справочника…</article> : null}
     {api.error ? <p role="alert">{api.error} <button type="button" onClick={() => void api.refetch()}>Повторить</button></p> : null}
     {message ? <p role="alert" className="catalog-error">{message}</p> : null}
@@ -64,5 +62,5 @@ export function VehicleCatalogPage() {
         {selected && !selected.models.length ? <p>У этой марки ещё нет моделей.</p> : null}
       </article>
     </div>
-  </div>;
+  </DirectoriesShell>;
 }
