@@ -1,3 +1,4 @@
+import { normalizeDriverPrintProfile } from "../../common/contracts/driver-print-profile.js";
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import type { ContractDetail, ContractListItem } from "@gopark/contracts";
 import {
@@ -64,6 +65,8 @@ export class ContractsService {
     await this.assertCarAmountLimit(input.carId, input.principalAmount);
     await this.assertDailyScheduleCoverage(input.driverId, input.startDate, input.endDate, input.financedAmount, input.installmentAmount);
 
+    const printProfile = normalizeDriverPrintProfile(input.driverPrintProfile);
+    if (printProfile) await this.driverRepository.update(input.driverId, {printProfile, passportNumber: printProfile.driverPassport});
     const creator = currentUser ? await this.userRepository.findByRequestPrincipal(currentUser.id, currentUser.role) : null;
     const contract = await this.repository.create({
       ...input,
@@ -151,6 +154,8 @@ export class ContractsService {
       );
     }
 
+    const driverPrintProfile = normalizeDriverPrintProfile(input.driverPrintProfile);
+    if (driverPrintProfile) await this.driverRepository.update(current.driverId, {printProfile: driverPrintProfile, passportNumber: driverPrintProfile.driverPassport});
     const updated = await this.repository.update(
       contractId,
       hasScheduleInput

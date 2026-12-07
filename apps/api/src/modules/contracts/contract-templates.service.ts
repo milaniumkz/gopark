@@ -1,6 +1,6 @@
 import { BadRequestException, ConflictException, Injectable, OnModuleDestroy } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
-import { CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, type ContractPrintTemplateSet, type PrintNode } from "@gopark/contracts";
+import { completeContractPrintTemplates, CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, type ContractPrintTemplateSet, type PrintNode } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 
 export function printFieldCounts(node: PrintNode, counts: Record<string,number> = {}): Record<string,number> {
@@ -11,7 +11,7 @@ export function printFieldCounts(node: PrintNode, counts: Record<string,number> 
 export function validatePrintTemplates(input: unknown): asserts input is ContractPrintTemplateSet {
   if(!input || typeof input!=="object" || JSON.stringify(input).length>350_000) throw new BadRequestException("Некорректный размер шаблона");
   const set=input as ContractPrintTemplateSet;
-  if(typeof set.revision!=="string" || !Array.isArray(set.documents) || set.documents.length!==3) throw new BadRequestException("Нужны три шаблона документов");
+  if(typeof set.revision!=="string" || !Array.isArray(set.documents) || set.documents.length!==DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length) throw new BadRequestException("Сохраните полный набор шаблонов документов");
   let nodes=0;
   const allowed=new Set(["doc","paragraph","heading","text","printField","hardBreak","bulletList","orderedList","listItem","table","tableRow","tableCell","tableHeader"]);
   function visit(n: PrintNode, depth=0) {
@@ -48,7 +48,7 @@ export class ContractTemplatesService implements OnModuleDestroy {
   onModuleDestroy(){return this.prisma.onModuleDestroy();}
   async get():Promise<ContractPrintTemplateSet>{
     const row=await this.prisma.client?.contractDocumentTemplates.findUnique({where:{id:"default"}});
-    return structuredClone(row?.data??this.memory);
+    return completeContractPrintTemplates(structuredClone(row?.data??this.memory));
   }
   async save(input:ContractPrintTemplateSet):Promise<ContractPrintTemplateSet>{
     validatePrintTemplates(input);

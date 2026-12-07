@@ -1,4 +1,7 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
 export class UpdateDriverDto {
+  printProfile?: DriverPrintProfile;
+  middleName?: string;
   firstName?: string;
   lastName?: string;
   phone?: string;

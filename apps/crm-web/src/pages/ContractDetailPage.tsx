@@ -1,7 +1,9 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
+import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { calculateContractEndDate, formatContractTerm } from "../lib/contract-term";
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { hasCrmAccess, hasCrmCapability } from "../lib/crm-access";
 import { useApiQuery } from "../hooks/useApiQuery";
 import { AsyncState } from "../ui/AsyncState";
@@ -37,6 +39,7 @@ function formatObligationBreakdown(item: ContractDetail["schedule"][number]): st
 }
 
 export function ContractDetailPage() {
+  const [editDriverPrintProfile, setEditDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { session } = useAuth();
   const { contractId } = useParams<{ contractId: string }>();
@@ -51,7 +54,8 @@ export function ContractDetailPage() {
   const [editStatus, setEditStatus] = useState("draft");
   const [contractMessage, setContractMessage] = useState<string | null>(null);
   const [contractSaving, setContractSaving] = useState(false);
-  const [isEditFormOpen, setIsEditFormOpen] = useState(false);
+  const [searchParams] = useSearchParams();
+  const [isEditFormOpen, setIsEditFormOpen] = useState(searchParams.get("edit") === "1");
   const api = useApiQuery<ContractDetail>(`contracts/${contractId}`);
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");
@@ -69,6 +73,10 @@ export function ContractDetailPage() {
   const driverMap = new Map((driversApi.data ?? []).map((item) => [item.id, item.fullName]));
   const vehicleMap = new Map((vehiclesApi.data ?? []).map((item) => [item.id, item.plateNumber]));
   const driverRecord = (driversApi.data ?? []).find((item) => item.id === api.data?.driverId);
+  useEffect(() => {
+    if (driverRecord) setEditDriverPrintProfile({...driverRecord.printProfile,driverPassport:driverRecord.passportNumber??driverRecord.printProfile?.driverPassport??"",relativeContact:driverRecord.printProfile?.relativeContact??driverRecord.nearestRelativePhone??""});
+  }, [driverRecord]);
+  useEffect(() => { if (searchParams.get("edit") === "1") setIsEditFormOpen(true); }, [searchParams]);
   const driverCreditBalance = driverRecord?.creditBalance ?? 0;
   const driverLabel = api.data?.driverId
     ? (driverMap.get(api.data.driverId) ?? "Водитель привязан")
@@ -150,6 +158,7 @@ export function ContractDetailPage() {
     setContractSaving(true);
     try {
       await patchJson(`contracts/${api.data.id}`, {
+        driverPrintProfile: editDriverPrintProfile,
         contractNumber: editContractNumber.trim(),
         principalAmount: editPrincipalAmount.trim() ? Number(editPrincipalAmount) : undefined,
         financedAmount: editFinancedAmount.trim() ? Number(editFinancedAmount) : undefined,
@@ -160,8 +169,8 @@ export function ContractDetailPage() {
         endDate: editEndDate || undefined,
         status: editStatus,
       });
-      await api.refetch();
-      setContractMessage("Карточка договора обновлена.");
+      await Promise.all([api.refetch(),driversApi.refetch()]);
+      setContractMessage("Карточка договора обновлена. Документы можно открыть и распечатать снова.");
     } catch (error) {
       setContractMessage(error instanceof Error ? error.message : "Не удалось обновить договор.");
     } finally {
@@ -404,7 +413,8 @@ export function ContractDetailPage() {
                 <p className="panel-note">
                   Если по графику уже были оплаты или подтверждённые переносы, CRM не даст перестроить график и вернёт понятную ошибку.
                 </p>
-                <div className="toolbar">
+                <div className="form-grid contract-intake"><DriverPrintFields value={editDriverPrintProfile} onChange={setEditDriverPrintProfile} includePassport includeRelative/></div>
+                  <div className="toolbar">
                   <button disabled={contractSaving} onClick={() => void handleSaveContract()}>
                     {contractSaving ? "Сохраняем..." : "Сохранить договор"}
                   </button>

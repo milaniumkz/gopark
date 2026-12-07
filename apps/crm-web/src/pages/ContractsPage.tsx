@@ -1,3 +1,6 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
+import { DriverPrintFields } from "../ui/DriverPrintFields";
+import { SearchableSelect } from "../ui/SearchableSelect";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
@@ -129,6 +132,10 @@ function toOptionalNumber(value: string): number | undefined {
 }
 
 export function ContractsPage() {
+  const [newDriverMiddleName, setNewDriverMiddleName] = useState("");
+  const [existingDriverPrintProfile, setExistingDriverPrintProfile] = useState<DriverPrintProfile>({});
+  const [newDriverPrintProfile, setNewDriverPrintProfile] = useState<DriverPrintProfile>({});
+  const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -188,11 +195,13 @@ export function ContractsPage() {
   const createDriver = useApiMutation<
     DriverListItem,
     {
+      middleName?: string;
       firstName: string;
       lastName: string;
       phone: string;
       nearestRelativePhone?: string;
       licenseNumber?: string;
+      printProfile?: DriverPrintProfile;
       passportNumber?: string;
       companyName?: string;
       weeklyDayOff?: string;
@@ -215,6 +224,7 @@ export function ContractsPage() {
   const createContract = useApiMutation<
     ContractListItem,
     {
+      driverPrintProfile?: DriverPrintProfile;
       driverId: string;
       carId: string;
       principalAmount: number;
@@ -256,6 +266,10 @@ export function ContractsPage() {
     () => availableCars.find((item) => item.id === carId) ?? null,
     [availableCars, carId],
   );
+  useEffect(() => {
+    const driver = availableDrivers.find(d => d.id === driverId);
+    setExistingDriverPrintProfile({...driver?.printProfile,driverPassport:driver?.passportNumber??driver?.printProfile?.driverPassport??"",relativeContact:driver?.printProfile?.relativeContact??driver?.nearestRelativePhone??""});
+  }, [driverId, drivers.data]);
   const driverMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.fullName])), [availableDrivers]);
   const driverWeekOffMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.weeklyDayOff ?? ""])), [availableDrivers]);
   const driverCompanyMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.companyName ?? ""])), [availableDrivers]);
@@ -480,11 +494,13 @@ export function ContractsPage() {
     const resolvedDriver = driverMode === "new"
       ? await createDriver.mutate({
           firstName: newDriverFirstName.trim(),
+          middleName: newDriverMiddleName.trim() || undefined,
           lastName: newDriverLastName.trim(),
           phone: newDriverPhone.trim(),
           nearestRelativePhone: newDriverNearestRelativePhone.trim() || undefined,
           licenseNumber: newDriverLicenseNumber.trim() || undefined,
           passportNumber: newDriverPassportNumber.trim() || undefined,
+          printProfile: newDriverPrintProfile,
           companyName: newRecordCompanyName.trim() || undefined,
           weeklyDayOff: newDriverWeeklyDayOff || undefined,
           managerId: newDriverManagerId || undefined,
@@ -506,6 +522,7 @@ export function ContractsPage() {
     const resolvedCarId = resolvedCar?.id ?? carId;
 
     const createdContract = await createContract.mutate({
+      driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined} : existingDriverPrintProfile,
       driverId: resolvedDriverId,
       carId: resolvedCarId,
       principalAmount: Number(principalAmount),
@@ -525,6 +542,7 @@ export function ContractsPage() {
       startDate,
       endDate,
     });
+    setCreatedContractResult(createdContract);
     setPrintContractId(createdContract.id);
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.delete("driverId");
@@ -548,6 +566,8 @@ export function ContractsPage() {
     setStartDate(getLocalDateOnly());
     setEndDate("");
     if (driverMode === "new") {
+      setNewDriverPrintProfile({});
+      setNewDriverMiddleName("");
       setNewDriverFirstName("");
       setNewDriverLastName("");
       setNewDriverPhone("");
@@ -642,6 +662,7 @@ export function ContractsPage() {
 
   return (
     <section className="page-stack contracts-page">
+      {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
@@ -714,85 +735,64 @@ export function ContractsPage() {
             </button>
           ) : null}
         </div>
-        <div className="filter-panel__grid">
+        <div className="filter-panel__grid contract-create-layout">
           {canCreateContract && isCreatePanelOpen ? (
             <div className="quick-form contract-intake" ref={quickFormRef} onInputCapture={event => updateFormValidation(event.target)} onChangeCapture={event => updateFormValidation(event.target)}>
               <p className="quick-form__title">Новый договор</p>
-              <p className="quick-form__meta">Введите номер, сумму договора, ежедневный платёж и даты. CRM построит ежедневный график до даты выплаты и пропустит личный выходной водителя.</p>
+              <p className="quick-form__meta">Номер назначается автоматически. Выберите записи из списка или заполните данные нового водителя и автомобиля.</p>
               <div className="form-grid"><label className="field-group"><span>Номер договора</span><input
                   ref={contractNumberInputRef}
                   value={contractNumber}
                   readOnly title="Номер назначается автоматически при сохранении"
                   placeholder="Номер договора"
                 /></label>
-                <select value={driverMode} onChange={(e) => setDriverMode(e.target.value as "existing" | "new")}>
+                <label className="field-group"><span>Водитель</span><select value={driverMode} onChange={(e) => setDriverMode(e.target.value as "existing" | "new")}>
                   <option value="existing">Выбрать водителя</option>
                   <option value="new">Создать нового водителя</option>
-                </select>
-                <select value={carMode} onChange={(e) => setCarMode(e.target.value as "existing" | "new")}>
+                </select></label>
+                <label className="field-group"><span>Автомобиль</span><select value={carMode} onChange={(e) => setCarMode(e.target.value as "existing" | "new")}>
                   <option value="existing">Выбрать автомобиль</option>
                   <option value="new">Создать новый автомобиль</option>
-                </select>
-                <select value={newRecordCompanyName} onChange={(e) => setNewRecordCompanyName(e.target.value)}>
+                </select></label>
+                <label className="field-group"><span>Компания</span><select value={newRecordCompanyName} onChange={(e) => setNewRecordCompanyName(e.target.value)}>
                   <option value="">Компания не выбрана</option>
                   {companies.map((company) => (
                     <option key={company} value={company}>
                       {company}
                     </option>
                   ))}
-                </select>
+                </select></label>
                 {driverMode === "existing" ? (
-                  <label className="field-group"><span>Водитель *</span><select required value={driverId} onChange={(e) => setDriverId(e.target.value)} disabled={!availableDrivers.length}>
-                    <option value="">Выберите водителя</option>
-                    {availableDrivers.length ? (
-                      availableDrivers.map((driver) => (
-                        <option key={driver.id} value={driver.id}>
-                          {driver.fullName} · {driver.phone}
-                        </option>
-                      ))
-                    ) : (
-                      <option value="">Нет водителей</option>
-                    )}
-                  </select></label>
+                  <><SearchableSelect label="Водитель" required value={driverId} onChange={setDriverId} disabled={!availableDrivers.length} placeholder="Поиск по ФИО или телефону" options={availableDrivers.map(driver=>({value:driver.id,label:`${driver.fullName} · ${driver.phone}`,searchText:driver.phone}))}/>
+                    {driverId ? <DriverPrintFields value={existingDriverPrintProfile} onChange={setExistingDriverPrintProfile} required includePassport includeRelative/> : null}</>
                 ) : (
                   <>
                     <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
-                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label>
+                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>setNewDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
                     <label className="field-group"><span>Телефон водителя *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
-                    <input value={newDriverLicenseNumber} onChange={(e) => setNewDriverLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
-                    <input value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
-                    <input value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" />
-                    <select value={newDriverWeeklyDayOff} onChange={(e) => setNewDriverWeeklyDayOff(e.target.value)}>
+                    <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={newDriverLicenseNumber} onChange={(e) => setNewDriverLicenseNumber(e.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
+                    <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={newDriverPrintProfile} onChange={setNewDriverPrintProfile} required/>
+                    <label className="field-group"><span>Телефон ближайшего родственника</span><input required value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" /></label>
+                    <label className="field-group"><span>Выходной водителя</span><select value={newDriverWeeklyDayOff} onChange={(e) => setNewDriverWeeklyDayOff(e.target.value)}>
                       {weeklyDayOffOptions.map((option) => (
                         <option key={option.value || "none"} value={option.value}>
                           {option.label}
                         </option>
                       ))}
-                    </select>
-                    <select value={newDriverManagerId} onChange={(e) => setNewDriverManagerId(e.target.value)}>
+                    </select></label>
+                    <label className="field-group"><span>Бригадир</span><select value={newDriverManagerId} onChange={(e) => setNewDriverManagerId(e.target.value)}>
                       <option value="">Бригадир не привязан</option>
                       {managerOptions.map((manager) => (
                         <option key={manager.id} value={manager.managerProfileId ?? ""}>
                           {manager.displayName}
                         </option>
                       ))}
-                    </select>
+                    </select></label>
                   </>
                 )}
                 {carMode === "existing" ? (
                   <>
-                    <label className="field-group"><span>Автомобиль *</span><select required value={carId} onChange={(e) => setCarId(e.target.value)} disabled={!contractCars.length}>
-                      <option value="">Выберите автомобиль</option>
-                      {contractCars.length ? (
-                        contractCars.map((car) => (
-                          <option key={car.id} value={car.id}>
-                            {car.plateNumber} · {car.make} {car.model}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">Нет доступных автомобилей</option>
-                      )}
-                    </select></label>
+                    <SearchableSelect label="Автомобиль" required value={carId} onChange={setCarId} disabled={!contractCars.length} placeholder="Поиск по госномеру, марке или VIN" options={contractCars.map(car=>({value:car.id,label:`${car.plateNumber} · ${car.make} ${car.model}`,searchText:car.vin}))}/>
                     {selectedContractCar?.managerName ? (
                       <p className="panel-note">Бригадир машины: {selectedContractCar.managerName}</p>
                     ) : null}
@@ -809,25 +809,25 @@ export function ContractsPage() {
                     <datalist id="contract-car-model-options">
                       {newCarModelOptions.map((item) => <option key={item} value={item} />)}
                     </datalist>
-                    <input value={newCarProductionYear} onChange={(e) => setNewCarProductionYear(e.target.value)} placeholder="Год выпуска" inputMode="numeric" />
-                    <input value={newCarMileage} onChange={(e) => setNewCarMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" />
-                    <input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" />
+                    <label className="field-group"><span>Год выпуска</span><input value={newCarProductionYear} onChange={(e) => setNewCarProductionYear(e.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
+                    <label className="field-group"><span>Пробег</span><input value={newCarMileage} onChange={(e) => setNewCarMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
+                    <label className="field-group"><span>Цвет</span><input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" /></label>
                   </>
                 )}
 
                 <label className="field-group"><span>Сумма договора *</span><input type="number" min="0.01" step="0.01" required value={principalAmount} onChange={(e) => setPrincipalAmount(e.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
                 <label className="field-group"><span>Ежедневный платёж *</span><input type="number" min="0.01" step="0.01" required value={installmentAmount} onChange={(e) => setInstallmentAmount(e.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
                 <input value={monthlyInsuranceAmount} onChange={(e) => setMonthlyInsuranceAmount(e.target.value)} placeholder={insuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" />
-                <select value={insuranceMode} onChange={(e) => setInsuranceMode(e.target.value as "monthly" | "daily")}>
+                <label className="field-group"><span>Начисление страховки</span><select value={insuranceMode} onChange={(e) => setInsuranceMode(e.target.value as "monthly" | "daily")}>
                   <option value="monthly">Страховка ежемесячно</option>
                   <option value="daily">Страховка ежедневно</option>
-                </select>
+                </select></label>
                 <input value={monthlyGpsAmount} onChange={(e) => setMonthlyGpsAmount(e.target.value)} placeholder={gpsMode === "daily" ? "GPS в день" : "GPS в месяц"} inputMode="numeric" />
-                <select value={gpsMode} onChange={(e) => setGpsMode(e.target.value as "monthly" | "daily")}>
+                <label className="field-group"><span>Начисление GPS</span><select value={gpsMode} onChange={(e) => setGpsMode(e.target.value as "monthly" | "daily")}>
                   <option value="monthly">GPS ежемесячно</option>
                   <option value="daily">GPS ежедневно</option>
-                </select>
-                <input value={handoverMileage} onChange={(e) => setHandoverMileage(e.target.value)} placeholder="Пробег при выдаче" inputMode="numeric" />
+                </select></label>
+                <label className="field-group"><span>Пробег при выдаче</span><input value={handoverMileage} onChange={(e) => setHandoverMileage(e.target.value)} placeholder="Пробег при выдаче" inputMode="numeric" /></label>
                 <label className="field-group"><span>Дата начала договора *</span><input required value={startDate} onChange={(e) => setStartDate(e.target.value)} placeholder="Дата взятия авто" type="date" min="2020-01-01" /></label>
                 <label className="field-group"><span>Дата окончания договора *</span><input required value={endDate} onChange={(e) => setEndDate(e.target.value)} placeholder="Дата выплаты" type="date" min={startDate || "2020-01-01"} /></label>
                 <div className="contract-document-row">
@@ -900,11 +900,11 @@ export function ContractsPage() {
         </div>
         <div className="quick-form">
           <div className="toolbar">
-            <input
+            <label className="field-group"><span>Поиск договора по имени и номеру договора</span><input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
               placeholder="Поиск договора по имени и номеру договора"
-            />
+            /></label>
             <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}>
               <option value="all">Все договоры</option>
               <option value="active">Активные</option>

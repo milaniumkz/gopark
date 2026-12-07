@@ -1,3 +1,5 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
+import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { saveContractIntake } from "../lib/contract-intake";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
@@ -254,6 +256,9 @@ function getDashboardPeriodRange(period: "today" | "week" | "month" | "year"): {
 }
 
 export function DashboardPage() {
+  const [quickDriverMiddleName, setQuickDriverMiddleName] = useState("");
+  const [quickDriverPrintProfile, setQuickDriverPrintProfile] = useState<DriverPrintProfile>({});
+  const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
@@ -810,11 +815,13 @@ export function DashboardPage() {
       const { driver, car, contract, reusedDriver } = await saveContractIntake({
         driver: {
           firstName: quickDriverFirstName,
+          middleName: quickDriverMiddleName,
           lastName: quickDriverLastName,
           phone: quickDriverPhone,
           nearestRelativePhone: quickDriverNearestRelativePhone || undefined,
           licenseNumber: quickDriverLicenseNumber || undefined,
           passportNumber: quickDriverPassportNumber || undefined,
+          printProfile: quickDriverPrintProfile,
           companyName: quickCompanyName || undefined,
           weeklyDayOff: quickDriverWeeklyDayOff || undefined,
           managerId: quickManagerId || undefined,
@@ -829,6 +836,7 @@ export function DashboardPage() {
         mileage: toOptionalNumber(quickMileage),
         },
         contract: {
+        driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined},
         principalAmount: Number(quickPrincipalAmount),
         financedAmount: Number(quickPrincipalAmount),
         installmentAmount: Number(quickDailyPayment),
@@ -856,6 +864,7 @@ export function DashboardPage() {
       });
 
       setIsQuickCreateOpen(false);
+      setCreatedContractResult(contract);
       setPrintContractId(contract.id);
       await Promise.all([driversApi.refetch(), vehiclesApi.refetch(), contractsApi.refetch()]);
       setQuickCreateMessage(
@@ -866,6 +875,8 @@ export function DashboardPage() {
           `Связка готова: ${driver.fullName} закреплён за авто ${car.plateNumber} по договору ${contract.contractNumber}.`,
         ].join(" "),
       );
+      setQuickDriverPrintProfile({});
+      setQuickDriverMiddleName("");
       setQuickDriverFirstName("");
       setQuickDriverLastName("");
       setQuickDriverPhone("");
@@ -1171,6 +1182,7 @@ export function DashboardPage() {
 
   return (
     <section className="page-stack dashboard-page">
+      {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
@@ -1238,7 +1250,7 @@ export function DashboardPage() {
             onClick={() => setIsQuickCreateOpen(false)}
             aria-label="Закрыть быстрое добавление"
           />
-          <section className="entity-modal" aria-modal="true" role="dialog" aria-labelledby="dashboard-quick-create-title">
+          <section className="entity-modal contract-intake-modal" aria-modal="true" role="dialog" aria-labelledby="dashboard-quick-create-title">
             <div className="entity-modal__header">
               <div>
                 <span className="layout-settings__eyebrow">Быстрое добавление</span>
@@ -1257,12 +1269,12 @@ export function DashboardPage() {
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
-                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>setQuickDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
-                <input value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" />
-                <input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Вод. удостоверение" />
-                <input value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Удостоверение личности" />
-                <select value={quickDriverWeeklyDayOff} onChange={(event) => setQuickDriverWeeklyDayOff(event.target.value)}>
+                <label className="field-group"><span>Телефон родственника</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
+                <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
+                <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={quickDriverPrintProfile} onChange={setQuickDriverPrintProfile} required/>
+                <label className="field-group"><span>Выходной водителя</span><select value={quickDriverWeeklyDayOff} onChange={(event) => setQuickDriverWeeklyDayOff(event.target.value)}>
                   <option value="">Выходной не выбран</option>
                   <option value="monday">Понедельник</option>
                   <option value="tuesday">Вторник</option>
@@ -1271,15 +1283,15 @@ export function DashboardPage() {
                   <option value="friday">Пятница</option>
                   <option value="saturday">Суббота</option>
                   <option value="sunday">Воскресенье</option>
-                </select>
-                <select value={quickManagerId} onChange={(event) => setQuickManagerId(event.target.value)}>
+                </select></label>
+                <label className="field-group"><span>Бригадир</span><select value={quickManagerId} onChange={(event) => setQuickManagerId(event.target.value)}>
                   <option value="">Бригадир не привязан</option>
                   {managerOptions.map((manager) => (
                     <option key={manager.id} value={manager.managerProfileId ?? ""}>
                       {manager.displayName}
                     </option>
                   ))}
-                </select>
+                </select></label>
               </div>
               <p className="quick-form__title">Автомобиль</p>
               <div className="form-grid">
@@ -1293,31 +1305,31 @@ export function DashboardPage() {
                 <datalist id="dashboard-car-model-options">
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
-                <input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" />
-                <input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" />
-                <select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>
+                <label className="field-group"><span>Год выпуска</span><input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
+                <label className="field-group"><span>Пробег</span><input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
+                <label className="field-group"><span>Компания</span><select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>
                   <option value="">Компания не выбрана</option>
                   {companies.map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>
                   ))}
-                </select>
+                </select></label>
               </div>
               <p className="quick-form__title">Договор</p>
               <div className="form-grid">
                 <label className="field-group"><span>Сумма договора *</span><input type="number" min="0.01" step="0.01" required value={quickPrincipalAmount} onChange={(event) => setQuickPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
                 <label className="field-group"><span>Ежедневный платёж *</span><input type="number" min="0.01" step="0.01" required value={quickDailyPayment} onChange={(event) => setQuickDailyPayment(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
                 <input value={quickInsuranceAmount} onChange={(event) => setQuickInsuranceAmount(event.target.value)} placeholder={quickInsuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" />
-                <select value={quickInsuranceMode} onChange={(event) => setQuickInsuranceMode(event.target.value as "monthly" | "daily")}>
+                <label className="field-group"><span>Начисление страховки</span><select value={quickInsuranceMode} onChange={(event) => setQuickInsuranceMode(event.target.value as "monthly" | "daily")}>
                   <option value="monthly">Страховка ежемесячно</option>
                   <option value="daily">Страховка ежедневно</option>
-                </select>
+                </select></label>
                 <input value={quickGpsAmount} onChange={(event) => setQuickGpsAmount(event.target.value)} placeholder={quickGpsMode === "daily" ? "GPS в день" : "GPS в месяц"} inputMode="numeric" />
-                <select value={quickGpsMode} onChange={(event) => setQuickGpsMode(event.target.value as "monthly" | "daily")}>
+                <label className="field-group"><span>Начисление GPS</span><select value={quickGpsMode} onChange={(event) => setQuickGpsMode(event.target.value as "monthly" | "daily")}>
                   <option value="monthly">GPS ежемесячно</option>
                   <option value="daily">GPS ежедневно</option>
-                </select>
+                </select></label>
                 <div className="contract-document-row">
                   <label className="checkbox-row contract-document-row__check">
                     <input type="checkbox" checked={quickHasOsago} onChange={(event) => setQuickHasOsago(event.target.checked)} />

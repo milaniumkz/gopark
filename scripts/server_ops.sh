@@ -273,6 +273,8 @@ try {
     p.managerCalendarComment.findFirst({select:{id:true}}),
     p.car.count({where:{status:"written_off"}}),
     p.contractDocumentTemplates.count(),
+    p.companyPrintProfile.count(),
+    p.car.findFirst({select:{contractPrintProfile:true}}),
     p.contract.findFirst({select:{createdByUserId:true,createdByName:true,printDetails:true}}),
     p.user.findFirst({select:{contractPrintProfile:true}}),
     p.driver.findFirst({select:{contractPrintProfile:true}}),

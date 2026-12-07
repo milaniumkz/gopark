@@ -1,0 +1,5 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
+export function DriverPrintFields({value,onChange,required=false,includePassport=false,includeRelative=false}:{value:DriverPrintProfile;onChange:(value:DriverPrintProfile)=>void;required?:boolean;includePassport?:boolean;includeRelative?:boolean}){
+ const field=(key:keyof DriverPrintProfile,label:string,type="text")=><label className="field-group" key={key}><span>{label}{required?" *":""}</span><input required={required} maxLength={1000} type={type} value={value[key]??""} onChange={e=>onChange({...value,[key]:e.target.value})} placeholder={label}/></label>;
+ return <>{includeRelative?field("relativeContact","Контакт родственника"):null}{includePassport?field("driverPassport","Паспорт / ID: серия и номер"):null}{field("driverInn","ПИН / ИНН водителя")}{field("driverIssuer","Орган выдачи паспорта / ID (МКК)")}{field("driverBirthDate","Дата рождения","date")}{field("driverPassportIssuedDate","Дата выдачи паспорта / ID","date")}{field("driverRegisteredAddress","Адрес регистрации")}{field("driverActualAddress","Адрес проживания")}</>;
+}

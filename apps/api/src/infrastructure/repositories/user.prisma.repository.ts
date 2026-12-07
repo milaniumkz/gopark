@@ -548,11 +548,14 @@ export class UserPrismaRepository implements UserRepository {
           role: "driver",
           status: "active",
           firstName: input.firstName,
+          middleName: input.middleName?.trim() || null,
           lastName: input.lastName,
           mfaEnabled: false,
           driver: {
             create: {
               firstName: input.firstName,
+              middleName: input.middleName?.trim() || null,
+              contractPrintProfile: input.printProfile ?? undefined,
               lastName: input.lastName,
               phone: input.phone,
               nearestRelativePhone: input.nearestRelativePhone?.trim() || null,
