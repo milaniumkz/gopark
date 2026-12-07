@@ -56,7 +56,7 @@ export function ContractPrintDialog({contractId,onClose,canPrepare=true}:{contra
     {!editing&&prepared?.documentTitles?<details className="print-packet-contents"><summary>Состав пакета: {prepared.documentCount} документов</summary><ol>{prepared.documentTitles.map(title=><li key={title}>{title}</li>)}</ol></details>:null}
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}
   </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
-    <Link className="button" to={`/contracts/${contractId}?edit=1`} onClick={onClose}>Редактировать договор</Link>
+    <Link className="button" to={`/contracts/${contractId}${canPrepare?"?edit=1":""}`} onClick={onClose}>{canPrepare?"Редактировать договор":"Открыть договор"}</Link>
     {!editing&&canPrepare?<button disabled={busy} onClick={()=>setEditing(true)}>Реквизиты</button>:null}
     {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-contract-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
     {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>Отправить на печать</button>:null}
