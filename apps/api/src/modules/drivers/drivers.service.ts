@@ -1,3 +1,4 @@
+import { normalizeDriverPrintProfile } from "../../common/contracts/driver-print-profile.js";
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import type { DriverDayEventItem, DriverDetail, DriverListItem, DriverRiskStatusChangeItem } from "@gopark/contracts";
 import { makeDriverRepository, makeUserRepository } from "../../common/application/repository.factory.js";
@@ -48,6 +49,8 @@ export class DriversService {
     if (typeof input.phone !== "string" || !/^\+?[\d() .-]+$/.test(input.phone.trim()) || !/^\d{9,15}$/.test(digits)) throw new BadRequestException("Укажите корректный телефон водителя: от 9 до 15 цифр.");
     try {
       const user = await this.userRepository.createDriverAccount({
+        printProfile: normalizeDriverPrintProfile(input.printProfile),
+        middleName: input.middleName?.trim(),
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
         phone: input.phone.trim(),
@@ -88,6 +91,7 @@ export class DriversService {
       return null;
     }
 
+    input.printProfile = normalizeDriverPrintProfile(input.printProfile);
     const before = await this.repository.getById(driverId);
     let updated: DriverListItem | null;
     try {

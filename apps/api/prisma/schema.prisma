@@ -316,6 +316,7 @@ model ChatMessage {
 }
 
 model Car {
+  contractPrintProfile Json? @map("contract_print_profile")
   id             String          @id @default(uuid()) @db.Uuid
   vin            String          @unique
   plateNumber    String          @unique @map("plate_number")
@@ -768,4 +769,11 @@ model ContractDocumentTemplates {
   data Json
   updatedAt DateTime @updatedAt @map("updated_at")
   @@map("contract_document_templates")
+}
+
+model CompanyPrintProfile {
+  companyName String @id @map("company_name")
+  data Json
+  updatedAt DateTime @updatedAt @map("updated_at")
+  @@map("company_print_profiles")
 }

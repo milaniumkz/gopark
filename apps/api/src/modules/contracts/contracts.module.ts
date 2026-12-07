@@ -1,3 +1,5 @@
+import { ContractPrintProfilesService } from "./contract-print-profiles.service.js";
+import { ContractPrintProfilesController } from "./contract-print-profiles.controller.js";
 import { ContractTemplatesController } from "./contract-templates.controller.js";
 import { ContractTemplatesService } from "./contract-templates.service.js";
 import { ContractPrintService } from "./contract-print.service.js";
@@ -9,7 +11,7 @@ import { AuditModule } from "../audit/audit.module.js";
 
 @Module({
   imports: [FinanceWorkflowModule, AuditModule],
-  controllers: [ContractsController, ContractTemplatesController],
-  providers: [ContractsService, ContractTemplatesService, ContractPrintService],
+  controllers: [ContractsController, ContractTemplatesController, ContractPrintProfilesController],
+  providers: [ContractsService, ContractTemplatesService, ContractPrintService, ContractPrintProfilesService],
 })
 export class ContractsModule {}

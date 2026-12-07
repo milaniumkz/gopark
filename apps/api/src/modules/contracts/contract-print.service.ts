@@ -1,5 +1,6 @@
+import { ContractPrintProfilesService } from "./contract-print-profiles.service.js";
 import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
-import { CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
+import { completeContractPrintTemplates, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 import { makeUserRepository } from "../../common/application/repository.factory.js";
 import type { RequestUser } from "../rbac/request-user.js";
@@ -7,14 +8,18 @@ import { ContractTemplatesService } from "./contract-templates.service.js";
 import { renderContractPdf } from "./contract-pdf.js";
 
 type Snapshot={version:1;values:ContractPrintValues;templates:ContractPrintTemplateSet;savedAt:string};
-const readOnly=new Set(["contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement"]);
-export function validatePrintValues(values:ContractPrintValues){
+const readOnly=new Set(["contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
+export function validatePrintValues(values:ContractPrintValues,templates:ContractPrintTemplateSet=DEFAULT_CONTRACT_PRINT_TEMPLATES){
+  const required=new Set<string>();
+  const collect=(n:any)=>{if(n.type==="printField")required.add(n.attrs.key);for(const c of n.content??[])collect(c);};
+  templates.documents.forEach(d=>d.pages.forEach(collect));
   for(const [key,label]of Object.entries(CONTRACT_PRINT_FIELDS)){
+    if(!required.has(key))continue;
     const value=values[key as keyof ContractPrintValues];
     if(typeof value!=="string" || !value.trim())throw new BadRequestException(`Заполните поле «${label}»`);
     if(value.length>1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw new BadRequestException(`Некорректное значение поля «${label}»`);
   }
-  for(const key of ["signedDate","contractDate","authorityDate"] as const){
+  for(const key of Object.keys(values).filter(k=>k.endsWith("Date")&&required.has(k)) as (keyof ContractPrintValues)[]){
     const v=values[key];if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw new BadRequestException(`Укажите корректную дату: ${CONTRACT_PRINT_FIELDS[key]}`);
   }
 }
@@ -22,8 +27,8 @@ export function validatePrintValues(values:ContractPrintValues){
 export class ContractPrintService implements OnModuleDestroy {
   private readonly prisma=new PrismaService();
   private readonly users=makeUserRepository();
-  constructor(private readonly templates:ContractTemplatesService){}
-  onModuleDestroy(){return this.prisma.onModuleDestroy();}
+  constructor(private readonly templates:ContractTemplatesService,private readonly profiles:ContractPrintProfilesService=new ContractPrintProfilesService()){}
+  async onModuleDestroy(){await this.prisma.onModuleDestroy();await this.profiles.onModuleDestroy();}
   private get client(){const p=this.prisma.client;if(!p)throw new ServiceUnavailableException("Печать документов доступна при подключённой базе данных");return p;}
   private async source(id:string){
     const row=await this.client.contract.findUnique({where:{id},include:{driver:true,car:true,obligations:{where:{type:"installment"},take:1,orderBy:{dueDate:"asc"},select:{metadata:true}}}});
@@ -43,23 +48,30 @@ export class ContractPrintService implements OnModuleDestroy {
     const {row,creator,creatorName}=await this.source(id);
     const actor=user?await this.users.findByRequestPrincipal(user.id,user.role):null;
     const snapshot=row.printDetails as Snapshot|null;
-    if(snapshot)return{values:snapshot.values,canSaveProfile:actor?.id===creator?.id,saved:true,templateRevision:snapshot.templates.revision};
-    const profile=creator?.contractPrintProfile??{};
-    const driverProfile=row.driver.contractPrintProfile??{};
+    if(snapshot&&(user?.role==="auditor"||(user?.role==="manager"&&user.managerLevel!=="senior")))return{values:snapshot.values,canSaveProfile:false,saved:true,templateRevision:snapshot.templates.revision,documentCount:snapshot.templates.documents.length,documentTitles:snapshot.templates.documents.map(d=>d.title)};
+
+    const profile={...(snapshot?.values??{}),...(creator?.contractPrintProfile??{})};
+    const driverProfile={...(snapshot?.values??{}),...(row.driver.contractPrintProfile??{})};
+    const vehicleProfile={...(snapshot?.values??{}),...(row.car.contractPrintProfile??{})};
     const num=(v:any)=>new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(v??0));
     const md=row.obligations[0]?.metadata??{};
     const charges=[Number(md.insuranceAmount)>0?`страхование ${num(md.insuranceAmount)} сом в день`:`страхование ${num(row.monthlyInsuranceAmount)} сом в месяц`,Number(md.gpsAmount)>0?`GPS ${num(md.gpsAmount)} сом в день`:`GPS ${num(row.monthlyGpsAmount)} сом в месяц`].join("; ");
     const values:ContractPrintValues={
-      contractNumber:row.contractNumber,contractDate:row.startDate.toISOString().slice(0,10),signedDate:row.startDate.toISOString().slice(0,10),supplementNumber:row.contractNumber,
+      contractNumber:row.contractNumber,contractDate:row.startDate.toISOString().slice(0,10),signedDate:snapshot?.values.signedDate??row.startDate.toISOString().slice(0,10),supplementNumber:snapshot?.values.supplementNumber??row.contractNumber,
       representativeName:creatorName,representativeDocument:profile.representativeDocument??"",representativeIssuer:profile.representativeIssuer??"",authorityNumber:profile.authorityNumber??"",authorityDate:profile.authorityDate??"",
       sellerName:"ОсОО «Гоу Парк»",sellerInn:"02604202410294",sellerRegistration:"302887-3301 ООО",sellerOkpo:"32783086",sellerAddress:"г. Бишкек, ул. Тимирязева, 128",
-      driverName:driverProfile.driverName??[row.driver.lastName,row.driver.firstName,row.driver.middleName].filter(Boolean).join(" "),driverInn:driverProfile.driverInn??"",driverPassport:driverProfile.driverPassport??row.driver.passportNumber??"",driverIssuer:driverProfile.driverIssuer??"",driverPhone:row.driver.phone,relativeContact:driverProfile.relativeContact??row.driver.nearestRelativePhone??"",
+      driverName:driverProfile.driverName??[row.driver.lastName,row.driver.firstName,row.driver.middleName].filter(Boolean).join(" "),driverInn:driverProfile.driverInn??"",driverPassport:row.driver.passportNumber??driverProfile.driverPassport??"",driverIssuer:driverProfile.driverIssuer??"",driverPhone:row.driver.phone,relativeContact:driverProfile.relativeContact??row.driver.nearestRelativePhone??"",
+      driverBirthDate:driverProfile.driverBirthDate??"",driverPassportIssuedDate:driverProfile.driverPassportIssuedDate??"",driverRegisteredAddress:driverProfile.driverRegisteredAddress??"",driverActualAddress:driverProfile.driverActualAddress??"",
+      vehicleVin:row.car.vin,vehicleYear:row.car.productionYear?String(row.car.productionYear):vehicleProfile.vehicleYear??"",vehicleColor:row.car.color??vehicleProfile.vehicleColor??"",vehicleCategory:vehicleProfile.vehicleCategory??"",vehicleCountry:vehicleProfile.vehicleCountry??"",vehicleChassisBody:vehicleProfile.vehicleChassisBody??"",vehiclePower:vehicleProfile.vehiclePower??"",vehicleEngineType:vehicleProfile.vehicleEngineType??"",vehicleUnladenMass:vehicleProfile.vehicleUnladenMass??"",vehicleRegistrationDocument:vehicleProfile.vehicleRegistrationDocument??"",vehicleRegistrationDate:vehicleProfile.vehicleRegistrationDate??"",
+      principalAmount:`${num(row.principalAmount)} сом`,principalAmountWords:moneyInRussian(Number(row.principalAmount)),dailyPayment:`${num(row.installmentAmount)} сом`,dailyPaymentWords:moneyInRussian(Number(row.installmentAmount)),contractTerm:printedContractTerm(row.startDate.toISOString().slice(0,10),row.endDate?.toISOString().slice(0,10)??null),
       vehicleMakeModel:`${row.car.make} ${row.car.model}`,vehiclePlate:row.car.plateNumber,reimbursement:charges,
     };
-    // Do not silently apply GoPark legal details to another company.
-    const company=row.driver.companyName??row.car.companyName;
-    if(company&&!/гоу\s*парк|go\s*park/i.test(company)){values.sellerName=company;values.sellerInn="";values.sellerRegistration="";values.sellerOkpo="";values.sellerAddress="";}
-    return{values,canSaveProfile:!!creator&&actor?.id===creator.id,saved:false,templateRevision:(await this.templates.get()).revision};
+    const company=row.driver.companyName??row.car.companyName??"ГОУ Парк";
+    const companyProfile=await this.profiles.company(company,snapshot?.values);
+    Object.assign(values,companyProfile);
+    const templates=completeContractPrintTemplates(snapshot?.templates??await this.templates.get());
+    const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).every(k=>snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]);
+    return{values,canSaveProfile:!!creator&&actor?.id===creator.id,saved,templateRevision:templates.revision,documentCount:templates.documents.length,documentTitles:templates.documents.map(d=>d.title)};
   }
   async saveAndRender(id:string,input:ContractPrintEditableFields,user:RequestUser|null):Promise<Buffer>{
     const prepared=await this.prepare(id,user);
@@ -69,10 +81,10 @@ export class ContractPrintService implements OnModuleDestroy {
       if(typeof v!=="string")throw new BadRequestException(`Заполните поле «${CONTRACT_PRINT_FIELDS[key]}»`);
       values[key]=v.trim();
     }
-    validatePrintValues(values);
     const {row,creatorId}=await this.source(id);
     const previous=row.printDetails as Snapshot|null;
-    const templates=previous?.templates??await this.templates.get();
+    const templates=completeContractPrintTemplates(previous?.templates??await this.templates.get());
+    validatePrintValues(values,templates);
     // Render first: a failed PDF must not save a partially prepared document/profile.
     const pdf=await renderContractPdf(templates,values);
     const snapshot:Snapshot={version:1,values,templates,savedAt:new Date().toISOString()};
@@ -82,7 +94,9 @@ export class ContractPrintService implements OnModuleDestroy {
       const current=await tx.contract.findUnique({where:{id},select:{printDetails:true}});
       if((current.printDetails?.savedAt??null)!==(previous?.savedAt??null))throw new BadRequestException("Документы изменены другим сотрудником. Откройте форму заново.");
       await tx.contract.update({where:{id},data:{printDetails:snapshot,createdByUserId:creatorId??undefined,createdByName:values.representativeName}});
-      if(!previous||["driverName","driverInn","driverPassport","driverIssuer","relativeContact"].some(k=>previous.values[k as keyof ContractPrintValues]!==values[k as keyof ContractPrintValues])) await tx.driver.update({where:{id:row.driverId},data:{contractPrintProfile:Object.fromEntries(["driverName","driverInn","driverPassport","driverIssuer","relativeContact"].map(k=>[k,values[k as keyof ContractPrintValues]]))}});
+      if(!previous||["driverName","driverInn","driverPassport","driverIssuer","relativeContact","driverBirthDate","driverPassportIssuedDate","driverRegisteredAddress","driverActualAddress"].some(k=>previous.values[k as keyof ContractPrintValues]!==values[k as keyof ContractPrintValues])) await tx.driver.update({where:{id:row.driverId},data:{passportNumber:values.driverPassport,contractPrintProfile:Object.fromEntries(["driverName","driverInn","driverPassport","driverIssuer","relativeContact","driverBirthDate","driverPassportIssuedDate","driverRegisteredAddress","driverActualAddress"].map(k=>[k,values[k as keyof ContractPrintValues]]))}});
+      const vehicleKeys=["vehicleYear","vehicleColor","vehicleCategory","vehicleCountry","vehicleChassisBody","vehiclePower","vehicleEngineType","vehicleUnladenMass","vehicleRegistrationDocument","vehicleRegistrationDate"] as const;
+      await tx.car.update({where:{id:row.carId},data:{contractPrintProfile:Object.fromEntries(vehicleKeys.map(k=>[k,values[k]]))}});
       if(prepared.canSaveProfile&&creatorId&&(!previous||REPRESENTATIVE_PROFILE_FIELDS.some(key=>previous.values[key]!==values[key]))){
         const profile=Object.fromEntries(REPRESENTATIVE_PROFILE_FIELDS.map(key=>[key,values[key]]));
         await tx.user.update({where:{id:creatorId},data:{contractPrintProfile:profile}});
@@ -94,6 +108,6 @@ export class ContractPrintService implements OnModuleDestroy {
     const row=await this.client.contract.findUnique({where:{id},select:{printDetails:true}});
     const saved=row?.printDetails as Snapshot|null;
     if(!saved)throw new BadRequestException("Сначала заполните реквизиты документов для печати");
-    validatePrintValues(saved.values);return renderContractPdf(saved.templates,saved.values);
+    validatePrintValues(saved.values,saved.templates);return renderContractPdf(saved.templates,saved.values);
   }
 }

@@ -1,22 +1,11 @@
-import type { ContractPrintTemplateSet, PrintNode } from "./contract-print.js";
+import type { ContractPrintTemplateSet } from "./contract-print.js";
+import { printParagraph as p, printHeading as h, printPage as page, printSignatures as signatures } from "./print-template-builders.js";
+import { ADDITIONAL_CONTRACT_DOCUMENTS } from "./purchase-handover-templates.js";
 
-function inline(text: string): PrintNode[] {
-  return text.split(/(\{\{\w+\}\})/).filter(Boolean).map(part => /^\{\{/.test(part)
-    ? {type:"printField",attrs:{key:part.slice(2,-2)}} : {type:"text",text:part});
-}
-function p(text: string): PrintNode { return {type:"paragraph",content:inline(text)}; }
-function h(text: string, level=2): PrintNode { return {type:"heading",attrs:{level},content:inline(text)}; }
-function page(...content: PrintNode[]): PrintNode { return {type:"doc",content}; }
-function signatures(): PrintNode {
-  return {type:"table",content:[{type:"tableRow",content:[
-    {type:"tableCell",attrs:{colspan:1,rowspan:1},content:[h("Продавец / Партнер",3),p("{{sellerName}}"),p("Юр. адрес: {{sellerAddress}}"),p("ИНН {{sellerInn}}"),p("Регистрационный номер {{sellerRegistration}}"),p("ОКПО {{sellerOkpo}}"),p("В лице представителя: {{representativeName}}"),p("Подпись ____________________"),p("Действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}") ]},
-    {type:"tableCell",attrs:{colspan:1,rowspan:1},content:[h("Покупатель / Водитель",3),p("Ф.И.О.: {{driverName}}"),p("ПИН / ИНН: {{driverInn}}"),p("Паспорт (серия и номер): {{driverPassport}}"),p("Выдан: {{driverIssuer}}"),p("Тел.: {{driverPhone}}"),p("Родственник: {{relativeContact}}"),p("Подпись ____________________") ]},
-  ]}]};
-}
 /** Retyped from the six-page customer sample; no scans or personal representative details. */
 export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
-  revision:"default-2026-12-04-v1",
-  documents:[{
+  revision:"default-2026-12-07-v2",
+  documents:[...ADDITIONAL_CONTRACT_DOCUMENTS,{
     id:"supplement",title:"Дополнительное соглашение",pages:[page(
       h("ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № {{supplementNumber}}",1),
       p("к договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
@@ -98,3 +87,11 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
     )],
   }],
 };
+
+/** Add missing templates without replacing customer-edited documents. */
+export function completeContractPrintTemplates(saved:ContractPrintTemplateSet):ContractPrintTemplateSet{
+  const order=["purchase","handover","service","supplement","obligations"];
+  return {revision:saved.revision,documents:order.map(id=>structuredClone(saved.documents.find(d=>d.id===id)??DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)!))};
+}
+
+DEFAULT_CONTRACT_PRINT_TEMPLATES.documents = completeContractPrintTemplates(DEFAULT_CONTRACT_PRINT_TEMPLATES).documents;

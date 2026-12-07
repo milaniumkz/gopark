@@ -1,3 +1,4 @@
+import type { DriverPrintProfile } from "./contract-print.js";
 export interface DashboardSummary {
   activeDrivers: number;
   activeCars: number;
@@ -30,6 +31,7 @@ export interface DashboardOverview {
 }
 
 export interface DriverListItem {
+  printProfile?: DriverPrintProfile;
   id: string;
   fullName: string;
   phone: string;

@@ -1,3 +1,5 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
+import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { matchesDriverSearch } from "./driver-search";
 import { DateRangePicker } from "../ui/DateRangePicker";
@@ -79,6 +81,8 @@ function formatDriverNextPayment(driver: DriverListItem & {
 const defaultDriverStatusFilter = "active";
 
 export function DriversPage() {
+  const [middleName, setMiddleName] = useState("");
+  const [driverPrintProfile, setDriverPrintProfile] = useState<DriverPrintProfile>({});
   const { session } = useAuth();
   const [searchParams] = useSearchParams();
   const [query, setQuery] = useState("");
@@ -117,7 +121,7 @@ export function DriversPage() {
   const payoutsApi = useApiQuery<PayoutListItem[]>("payouts");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
-  const createDriver = useApiMutation<DriverListItem, { firstName: string; lastName: string; phone: string; nearestRelativePhone?: string; licenseNumber?: string; passportNumber?: string; companyName?: string; weeklyDayOff?: string; managerId?: string }>("drivers");
+  const createDriver = useApiMutation<DriverListItem, { firstName: string; middleName?: string; lastName: string; phone: string; nearestRelativePhone?: string; licenseNumber?: string; passportNumber?: string; printProfile?: DriverPrintProfile; companyName?: string; weeklyDayOff?: string; managerId?: string }>("drivers");
   const canCreateDriver = hasCrmCapability(session.requestUserRole, "create-driver", session.managerLevel);
   const canCreateContract = hasCrmCapability(session.requestUserRole, "create-contract", session.managerLevel);
   const canOpenFinancialOps = hasCrmAccess(session.requestUserRole, "financial-ops");
@@ -359,7 +363,9 @@ export function DriversPage() {
 
     setFormMessage(null);
     await createDriver.mutate({
+      printProfile: driverPrintProfile,
       firstName,
+      middleName: middleName.trim() || undefined,
       lastName,
       phone,
       nearestRelativePhone: nearestRelativePhone || undefined,
@@ -370,6 +376,8 @@ export function DriversPage() {
       managerId: managerId || undefined,
     });
     await api.refetch();
+    setDriverPrintProfile({});
+    setMiddleName("");
     setFirstName("");
     setLastName("");
     setPhone("");
@@ -778,38 +786,38 @@ export function DriversPage() {
             <div className="quick-form entity-modal__body contract-intake" ref={quickFormRef} onInputCapture={event => updateFormValidation(event.target)} onChangeCapture={event => updateFormValidation(event.target)}>
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required ref={firstNameInputRef} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Имя" /></label>
-                <label className="field-group"><span>Фамилия *</span><input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={middleName} onChange={e=>setMiddleName(e.target.value)} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" /></label>
-                <input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="Вод. удостоверение" />
-                <input value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="Удостоверение личности" />
-                <input
+                <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
+                <label className="field-group"><span>Паспорт / ID: серия и номер</span><input value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={driverPrintProfile} onChange={setDriverPrintProfile}/>
+                <label className="field-group"><span>Телефон ближайшего родственника</span><input
                   value={nearestRelativePhone}
                   onChange={(e) => setNearestRelativePhone(e.target.value)}
                   placeholder="Телефон ближайшего родственника"
-                />
-                <select value={companyName} onChange={(e) => setCompanyName(e.target.value)}>
+                /></label>
+                <label className="field-group"><span>Компания</span><select value={companyName} onChange={(e) => setCompanyName(e.target.value)}>
                   <option value="">Компания не выбрана</option>
                   {companies.map((item) => (
                     <option key={item} value={item}>
                       {item}
                     </option>
                   ))}
-                </select>
-                <select value={weeklyDayOff} onChange={(e) => setWeeklyDayOff(e.target.value)}>
+                </select></label>
+                <label className="field-group"><span>Выходной водителя</span><select value={weeklyDayOff} onChange={(e) => setWeeklyDayOff(e.target.value)}>
                   {weeklyDayOffOptions.map((option) => (
                     <option key={option.value || "none"} value={option.value}>
                       {option.label}
                     </option>
                   ))}
-                </select>
-                <select value={managerId} onChange={(e) => setManagerId(e.target.value)}>
+                </select></label>
+                <label className="field-group"><span>Бригадир</span><select value={managerId} onChange={(e) => setManagerId(e.target.value)}>
                   <option value="">Бригадир не привязан</option>
                   {managerOptions.map((manager) => (
                     <option key={manager.id} value={manager.managerProfileId ?? ""}>
                       {manager.displayName}
                     </option>
                   ))}
-                </select>
+                </select></label>
               </div>
               <div className="toolbar">
                 <button disabled={createDriver.loading} onClick={() => void handleCreateDriver()}>

@@ -67,9 +67,7 @@ const roleLabels: Record<string, string> = {
 
 export function AppLayout() {
   const location = useLocation();
-  const isCompactWorkspace = location.pathname.startsWith("/directories") || ["/service", "/parts"].includes(
-    location.pathname.replace(/\/+$/, ""),
-  );
+  const isCompactWorkspace = false; // Keep the user-selected sidebar mode in every CRM section.
   const [stoMobileMenuOpen, setStoMobileMenuOpen] = useState(false);
   useEffect(() => setStoMobileMenuOpen(false), [location.pathname]);
   useEffect(() => {

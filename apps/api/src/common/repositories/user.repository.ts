@@ -6,6 +6,8 @@ import type {
 } from "@gopark/contracts";
 
 export interface CreateDriverAccountInput {
+  middleName?: string;
+  printProfile?: Record<string,string>;
   firstName: string;
   lastName: string;
   phone: string;

@@ -5,12 +5,12 @@ function mark(field: Field, invalid: boolean) {
   if (invalid) field.setAttribute("aria-invalid", "true"); else field.removeAttribute("aria-invalid");
   const label = field.closest("label");
   if (label) {
-    if (invalid) label.dataset.validationError = field.validity.valueMissing || !field.value.trim() ? "Заполните это поле" : field instanceof HTMLInputElement && field.type === "tel" ? "Укажите телефон: от 9 до 15 цифр" : "Укажите корректное значение";
+    if (invalid) label.dataset.validationError = field.validity.valueMissing || !field.value.trim() ? "Заполните это поле" : field instanceof HTMLInputElement && field.dataset.selectionRequired === "true" && !field.dataset.selectionValue ? "Выберите вариант из списка" : field instanceof HTMLInputElement && field.type === "tel" ? "Укажите телефон: от 9 до 15 цифр" : "Укажите корректное значение";
     else delete label.dataset.validationError;
   }
 }
 function check(field: Field) {
-  field.setCustomValidity(field.required && !field.value.trim() ? "Заполните это поле" : field instanceof HTMLInputElement && field.type === "tel" && field.value.trim() && !isValidIntakePhone(field.value) ? "Укажите корректный телефон" : "");
+  field.setCustomValidity(field.required && !field.value.trim() ? "Заполните это поле" : field instanceof HTMLInputElement && field.dataset.selectionRequired === "true" && !field.dataset.selectionValue ? "Выберите вариант из списка" : field instanceof HTMLInputElement && field.type === "tel" && field.value.trim() && !isValidIntakePhone(field.value) ? "Укажите корректный телефон" : "");
   return field.validity.valid;
 }
 export function updateFormValidation(target: EventTarget | null) {

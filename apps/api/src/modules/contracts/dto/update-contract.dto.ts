@@ -1,6 +1,7 @@
-import type { ContractListItem } from "@gopark/contracts";
+import type { DriverPrintProfile, ContractListItem } from "@gopark/contracts";
 
 export class UpdateContractDto {
+  driverPrintProfile?: DriverPrintProfile;
   contractNumber?: string;
   principalAmount?: number;
   financedAmount?: number;

@@ -1,4 +1,6 @@
+import type { DriverPrintProfile } from "@gopark/contracts";
 export interface CreateContractDto {
+  driverPrintProfile?: DriverPrintProfile;
   driverId: string;
   carId: string;
   contractNumber?: string;

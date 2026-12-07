@@ -7,7 +7,7 @@ import { postJson } from "../lib/api";
 import { useAuth } from "../ui/AuthContext";
 
 export function DirectoriesPage() {
-  return <DirectoriesShell title="Справочники" description="Единые настройки автомобилей и печатных документов"><div className="directory-cards"><article className="directory-card"><h2>Автомобили</h2><p>Марки и модели автомобилей</p><Link className="button" to="/directories/vehicles">Открыть автомобили</Link></article><article className="directory-card"><h2>Договор</h2><p>Тексты договоров и приложений для печати</p><Link className="button" to="/directories/contracts">Открыть договор</Link></article></div></DirectoriesShell>;
+  return <DirectoriesShell title="Справочники" description="Единые настройки автомобилей и печатных документов"><div className="directory-cards"><article className="directory-card"><h2>Автомобили</h2><p>Марки и модели автомобилей</p><Link className="button" to="/directories/vehicles">Открыть автомобили</Link></article><article className="directory-card"><h2>Договор</h2><p>Тексты договоров и приложений для печати</p><Link className="button" to="/directories/contracts">Открыть договор</Link></article><article className="directory-card"><h2>Реквизиты</h2><p>Данные представителя и компании для договоров</p><Link className="button" to="/directories/contract-profiles">Открыть реквизиты</Link></article></div></DirectoriesShell>;
 }
 export function VehicleCatalogPage() {
   const api = useApiQuery<VehicleCatalog>("vehicle-catalog");

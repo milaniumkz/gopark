@@ -7,7 +7,7 @@ type Run={text:string;bold:boolean;italic:boolean};
 export function printNodeText(node:PrintNode,values:ContractPrintValues):string {
   if(node.type==="printField"){
     const key=node.attrs?.key as keyof ContractPrintValues;const value=values[key]??"";
-    return ["signedDate","contractDate","authorityDate"].includes(key)&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split("-").reverse().join("."):value;
+    return key.endsWith("Date")&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split("-").reverse().join("."):value;
   }
   if(node.type==="text")return node.text??"";
   if(node.type==="hardBreak")return "\n";

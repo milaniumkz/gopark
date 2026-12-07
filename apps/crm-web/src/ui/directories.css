@@ -56,3 +56,5 @@
 .directories-page .template-sidebar button {background:#fff;border-color:#e1e7f0;}
 .directories-page .template-sidebar button[aria-pressed="true"] {background:#edf4ff;border-color:#91b7ef;}
 .directories-page .vehicle-catalog-list {margin-top:14px;}
+.directories-page form .button {margin-top:16px;}
+.print-dialog .button {display:inline-flex;align-items:center;text-decoration:none;}
