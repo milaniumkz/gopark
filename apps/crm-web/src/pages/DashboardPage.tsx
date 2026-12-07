@@ -2,7 +2,7 @@ import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { saveContractIntake } from "../lib/contract-intake";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
-import { validateFormFields, updateFormValidation } from "../lib/form-validation";
+import { validateFormFields, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { DateRangePicker } from "../ui/DateRangePicker";
 import { Link } from "react-router-dom";
@@ -407,6 +407,8 @@ export function DashboardPage() {
   );
 
   const defaultContractCompany = getDefaultContractCompany(companies, session.companyName);
+  useEffect(() => { refreshFormValidation(quickFormRef.current); }, [quickHasOsago, quickHasCasco]);
+
   useEffect(() => {
     if (isQuickCreateOpen) setQuickCompanyName((current) => current || defaultContractCompany);
   }, [isQuickCreateOpen, defaultContractCompany]);
@@ -1271,7 +1273,7 @@ export function DashboardPage() {
                 <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
                 <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>setQuickDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
-                <label className="field-group"><span>Телефон родственника</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
+                <label className="field-group"><span>Телефон родственника *</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
                 <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
                 <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={quickDriverPrintProfile} onChange={setQuickDriverPrintProfile} required/>
                 <label className="field-group"><span>Выходной водителя</span><select value={quickDriverWeeklyDayOff} onChange={(event) => setQuickDriverWeeklyDayOff(event.target.value)}>
@@ -1320,12 +1322,12 @@ export function DashboardPage() {
               <div className="form-grid">
                 <label className="field-group"><span>Сумма договора *</span><input type="number" min="0.01" step="0.01" required value={quickPrincipalAmount} onChange={(event) => setQuickPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
                 <label className="field-group"><span>Ежедневный платёж *</span><input type="number" min="0.01" step="0.01" required value={quickDailyPayment} onChange={(event) => setQuickDailyPayment(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
-                <input value={quickInsuranceAmount} onChange={(event) => setQuickInsuranceAmount(event.target.value)} placeholder={quickInsuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" />
+                <label className="field-group"><span>{quickInsuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"}</span><input value={quickInsuranceAmount} onChange={(event) => setQuickInsuranceAmount(event.target.value)} placeholder={quickInsuranceMode === "daily" ? "Страховка в день" : "Страховка в месяц"} inputMode="numeric" /></label>
                 <label className="field-group"><span>Начисление страховки</span><select value={quickInsuranceMode} onChange={(event) => setQuickInsuranceMode(event.target.value as "monthly" | "daily")}>
                   <option value="monthly">Страховка ежемесячно</option>
                   <option value="daily">Страховка ежедневно</option>
                 </select></label>
-                <input value={quickGpsAmount} onChange={(event) => setQuickGpsAmount(event.target.value)} placeholder={quickGpsMode === "daily" ? "GPS в день" : "GPS в месяц"} inputMode="numeric" />
+                <label className="field-group"><span>{quickGpsMode === "daily" ? "GPS в день" : "GPS в месяц"}</span><input value={quickGpsAmount} onChange={(event) => setQuickGpsAmount(event.target.value)} placeholder={quickGpsMode === "daily" ? "GPS в день" : "GPS в месяц"} inputMode="numeric" /></label>
                 <label className="field-group"><span>Начисление GPS</span><select value={quickGpsMode} onChange={(event) => setQuickGpsMode(event.target.value as "monthly" | "daily")}>
                   <option value="monthly">GPS ежемесячно</option>
                   <option value="daily">GPS ежедневно</option>

@@ -15,7 +15,7 @@ function check(field: Field) {
 }
 export function updateFormValidation(target: EventTarget | null) {
   if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) {
-    if (target.classList.contains("form-field-invalid")) mark(target, !check(target));
+    if (target.classList.contains("form-field-invalid")) mark(target, target.willValidate && !check(target));
   }
 }
 export function validateFormFields(root: HTMLElement | null): boolean {
@@ -31,4 +31,8 @@ export function validateFormFields(root: HTMLElement | null): boolean {
   first.scrollIntoView({block:"center",behavior:"smooth"});
   first.focus({preventScroll:true});
   return false;
+}
+
+export function refreshFormValidation(root: HTMLElement | null) {
+  root?.querySelectorAll<Field>(".form-field-invalid").forEach(updateFormValidation);
 }
