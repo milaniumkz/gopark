@@ -1,3 +1,4 @@
+import { CrmPageGuide } from "./CrmPageGuide";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { crmNavigationItems, hasCrmAccess } from "../lib/crm-access";
 import { useAuth } from "./AuthContext";
@@ -68,16 +69,16 @@ const roleLabels: Record<string, string> = {
 export function AppLayout() {
   const location = useLocation();
   const isCompactWorkspace = false; // Keep the user-selected sidebar mode in every CRM section.
-  const [stoMobileMenuOpen, setStoMobileMenuOpen] = useState(false);
-  useEffect(() => setStoMobileMenuOpen(false), [location.pathname]);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  useEffect(() => setIsMobileMenuOpen(false), [location.pathname]);
   useEffect(() => {
-    if (!stoMobileMenuOpen) return;
+    if (!isMobileMenuOpen) return;
     const close = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setStoMobileMenuOpen(false);
+      if (e.key === "Escape") setIsMobileMenuOpen(false);
     };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
-  }, [stoMobileMenuOpen]);
+  }, [isMobileMenuOpen]);
   const pageRef = useRef<HTMLElement | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(
     () => localStorage.getItem("gopark.crm.sidebar") !== "closed",
@@ -105,7 +106,7 @@ export function AppLayout() {
 
   return (
     <div
-      className={`shell shell--immersive${isCompactWorkspace ? ` shell--sto${stoMobileMenuOpen ? " shell--sto-menu-open" : ""}` : ""}${isSidebarOpen || isCompactWorkspace ? "" : " shell--sidebar-collapsed"}`}
+      className={`shell crm-theme${isMobileMenuOpen ? " crm-mobile-menu-open" : ""} shell--immersive${isCompactWorkspace ? ` shell--sto${isMobileMenuOpen ? " shell--sto-menu-open" : ""}` : ""}${isSidebarOpen || isCompactWorkspace ? "" : " shell--sidebar-collapsed"}`}
     >
       <aside className="sidebar" id="crm-navigation-sidebar">
         <div className="sidebar__body">
@@ -123,8 +124,12 @@ export function AppLayout() {
               title="Скрыть меню"
               aria-label="Скрыть меню"
               onClick={() => {
+                if (window.matchMedia("(max-width: 700px)").matches) {
+                  setIsMobileMenuOpen(false);
+                  return;
+                }
                 if (isCompactWorkspace) {
-                  setStoMobileMenuOpen(false);
+                  setIsMobileMenuOpen(false);
                   return;
                 }
                 localStorage.setItem("gopark.crm.sidebar", "closed");
@@ -153,7 +158,7 @@ export function AppLayout() {
                 key={item.to}
                 aria-label={item.label}
                 title={item.label}
-                onClick={() => setStoMobileMenuOpen(false)}
+                onClick={() => setIsMobileMenuOpen(false)}
                 to={item.to}
                 end={item.to === "/"}
                 className={({ isActive }) =>
@@ -177,21 +182,25 @@ export function AppLayout() {
             className="sidebar-footer__button"
             title={
               isCompactWorkspace
-                ? stoMobileMenuOpen
+                ? isMobileMenuOpen
                   ? "Свернуть меню"
                   : "Развернуть меню"
                 : "Скрыть меню"
             }
             aria-label={
               isCompactWorkspace
-                ? stoMobileMenuOpen
+                ? isMobileMenuOpen
                   ? "Свернуть меню"
                   : "Развернуть меню"
                 : "Скрыть меню"
             }
             onClick={() => {
+              if (window.matchMedia("(max-width: 700px)").matches) {
+                setIsMobileMenuOpen(false);
+                return;
+              }
               if (isCompactWorkspace) {
-                setStoMobileMenuOpen((v) => !v);
+                setIsMobileMenuOpen((v) => !v);
                 return;
               }
               setIsSidebarOpen((value) => {
@@ -205,7 +214,7 @@ export function AppLayout() {
             }}
           >
             {isCompactWorkspace
-              ? stoMobileMenuOpen
+              ? isMobileMenuOpen
                 ? "Свернуть меню"
                 : "Развернуть меню"
               : "Скрыть меню"}
@@ -251,23 +260,25 @@ export function AppLayout() {
           </button>
         </div>
       </aside>
-      {isCompactWorkspace && stoMobileMenuOpen && (
+      {isCompactWorkspace && isMobileMenuOpen && (
         <button
           className="sto-menu-backdrop"
           aria-label="Закрыть меню"
-          onClick={() => setStoMobileMenuOpen(false)}
+          onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
+      {isMobileMenuOpen?<button type="button" className="crm-mobile-menu-backdrop" aria-label="Закрыть боковое меню" onClick={()=>setIsMobileMenuOpen(false)}/>:null}
       <div className="content">
+        <button type="button" className="crm-mobile-menu-toggle" aria-controls="crm-navigation-sidebar" aria-expanded={isMobileMenuOpen} onClick={()=>setIsMobileMenuOpen(v=>!v)}>☰ Меню</button>
         {isCompactWorkspace && (
           <button
             className="sto-mobile-menu-button"
             type="button"
             aria-controls="crm-navigation-sidebar"
-            aria-expanded={stoMobileMenuOpen}
-            onClick={() => setStoMobileMenuOpen((v) => !v)}
+            aria-expanded={isMobileMenuOpen}
+            onClick={() => setIsMobileMenuOpen((v) => !v)}
           >
-            {stoMobileMenuOpen ? "Свернуть меню" : "☰ Меню"}
+            {isMobileMenuOpen ? "Свернуть меню" : "☰ Меню"}
           </button>
         )}
         {!isSidebarOpen && !isCompactWorkspace ? (
@@ -285,6 +296,7 @@ export function AppLayout() {
           </button>
         ) : null}
         <main className="page" ref={pageRef}>
+          <CrmPageGuide routeKey={activeItem.key} title={activeItem.label}/>
           <Outlet />
         </main>
       </div>
