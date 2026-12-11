@@ -57,6 +57,18 @@ printf 'services:\n  api:\n    image: gopark-api:%s\n  worker:\n    image: gopar
 cd "$RELEASE_DIR"
 compose=(docker compose -p gopark --env-file "$CONFIG_DIR/.env" -f docker-compose.server.yml -f release-images.yml)
 "${compose[@]}" build api crm-web
+# Build stages can exhaust a small server disk even when images finish building.
+# Reclaim only unused build cache before starting the application or migrations.
+available_kb=$(df -Pk "$BASE" | awk 'NR==2 {print $4}')
+if [ "$available_kb" -lt 2097152 ]; then
+  docker builder prune --all --force --keep-storage 512MB
+fi
+available_kb=$(df -Pk "$BASE" | awk 'NR==2 {print $4}')
+if [ "$available_kb" -lt 524288 ]; then
+  echo 'Insufficient free disk space after build; refusing application switch.' >&2
+  exit 1
+fi
+
 # Resolve all runtime contracts before replacing healthy application containers.
 "${compose[@]}" run --rm --no-deps --interactive=false -T api node --input-type=module -e 'await import("./apps/api/node_modules/@gopark/contracts/src/index.js"); await import("./apps/api/dist/apps/api/src/app.module.js"); console.log("Runtime module preflight OK")' < /dev/null
 # Apply migrations only. Never re-seed an existing production database.

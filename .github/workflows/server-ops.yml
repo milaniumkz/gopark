@@ -75,6 +75,11 @@ jobs:
           if [ "$OPERATION" = repair-contract-schedule ]; then
             scp -i ~/.ssh/id_ed25519 -P "${{ secrets.PROD_SSH_PORT }}" scripts/repair_contract_schedule.mjs "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}:/tmp/gopark-repair-contract-$GITHUB_RUN_ID.mjs"
           fi
+          # Disk recovery must work even when no temporary file can be created.
+          if [[ "$OPERATION" =~ ^(disk-diagnostic|prune-build-cache|prune-build-cache-small)$ ]]; then
+            ssh -i ~/.ssh/id_ed25519 -p "${{ secrets.PROD_SSH_PORT }}" "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}" "OPERATION='$OPERATION' bash -s" < scripts/server_ops.sh
+            exit 0
+          fi
           OPS_SCRIPT_PATH="/tmp/gopark-server-ops-$GITHUB_RUN_ID.sh"
           scp -i ~/.ssh/id_ed25519 -P "${{ secrets.PROD_SSH_PORT }}" scripts/server_ops.sh "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}:$OPS_SCRIPT_PATH"
           ssh -i ~/.ssh/id_ed25519 -p "${{ secrets.PROD_SSH_PORT }}" "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}" "CLIENT_CONFIG_CIPHERTEXT='$CLIENT_CONFIG_CIPHERTEXT' DRIVER_PHONE='$DRIVER_PHONE' DRIVER_SEARCH='$DRIVER_SEARCH' OPERATION='$OPERATION' CONTRACT_NUMBER='$CONTRACT_NUMBER' REPAIR_SCRIPT_PATH='/tmp/gopark-repair-contract-$GITHUB_RUN_ID.mjs' ROLLBACK_SHA='$ROLLBACK_SHA' VEHICLE_PLATE='$VEHICLE_PLATE' WORKSHOP='$WORKSHOP' RESET_SQL_PATH='$RESET_SQL_PATH' bash '$OPS_SCRIPT_PATH'"
