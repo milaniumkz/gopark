@@ -12,6 +12,19 @@ compose() {
 }
 
 case "$OPERATION" in
+  disk-diagnostic)
+    df -h "$BASE"
+    df -i "$BASE"
+    docker system df
+    ;;
+  prune-build-cache)
+    # Remove only regenerable, unused build cache. Running containers, tagged
+    # release/rollback images, database volumes, uploads and backups are untouched.
+    df -h "$BASE"
+    docker builder prune --force --keep-storage 2GB
+    df -h "$BASE"
+    docker system df
+    ;;
   intake-diagnostic)
     test -n "${DRIVER_SEARCH:-}"
     test -n "${VEHICLE_PLATE:-}"
