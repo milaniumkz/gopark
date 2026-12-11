@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { completeContractPrintTemplates, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, russianNumber } from "@gopark/contracts";
 import { validatePrintValues } from "./contract-print.service.js";
 import { fixturePrintValues } from "./contract-print.fixture.js";
-import { normalizeDriverPrintProfile } from "../../common/contracts/driver-print-profile.js";
+import { normalizeDriverPrintProfile, assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { defaultCompanyPrintProfile, readPrintProfile } from "./contract-print-profiles.service.js";
 test("new primary contract and handover are added without replacing existing customer legal edits",()=>{
  const legacy=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);legacy.documents=legacy.documents.filter(d=>!["purchase","handover"].includes(d.id));legacy.documents[0].pages[0].content!.push({type:"paragraph",content:[{type:"text",text:"Изменённое клиентом условие"}]});legacy.revision="customer-edition";
@@ -19,4 +19,17 @@ test("profile inputs accept only documented fields and valid dates",()=>{
 
 test("company defaults do not reuse GoPark legal identifiers for a different company",()=>{
  assert.equal(defaultCompanyPrintProfile("GO PARK").sellerInn,"02604202410294");assert.equal(defaultCompanyPrintProfile("GoPark Service").sellerInn,"");assert.equal(defaultCompanyPrintProfile("Другая компания").sellerName,"Другая компания");
+});
+
+test("registration address is optional in print, but required identity data remains protected",()=>{
+ const values={...fixturePrintValues(),driverRegisteredAddress:""};
+ assert.doesNotThrow(()=>validatePrintValues(values));
+ assert.throws(()=>validatePrintValues({...values,driverInn:""}),/ПИН/);
+ assert.doesNotThrow(()=>assertDriverLicenseProfile(values));
+ assert.throws(()=>assertDriverLicenseProfile({...values,driverLicenseNumber:" "}),/номер водительского/);
+ assert.throws(()=>assertDriverLicenseProfile({...values,driverLicenseIssuedDate:""}),/дату выдачи/);
+ assert.throws(()=>assertDriverLicenseProfile({...values,driverLicenseIssuedDate:"2020-02-30"}),/дату выдачи/);
+ assert.throws(()=>assertDriverLicenseProfile({...values,driverLicenseIssuedDate:"2999-01-01"}),/в будущем/);
+ const legacy={...values};delete (legacy as any).driverLicenseNumber;delete (legacy as any).driverLicenseIssuedDate;
+ assert.doesNotThrow(()=>validatePrintValues(legacy));
 });

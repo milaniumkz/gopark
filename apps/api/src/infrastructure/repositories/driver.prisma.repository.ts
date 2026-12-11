@@ -329,9 +329,10 @@ export class DriverPrismaRepository implements DriverRepository {
             lastName: input.lastName?.trim() || current.lastName,
             phone: nextPhone,
             nearestRelativePhone: input.nearestRelativePhone !== undefined ? input.nearestRelativePhone?.trim() || null : current.nearestRelativePhone,
-            licenseNumber: input.licenseNumber !== undefined ? input.licenseNumber?.trim() || null : current.licenseNumber,
-            contractPrintProfile: input.printProfile || input.passportNumber !== undefined || input.nearestRelativePhone !== undefined || input.firstName !== undefined || input.lastName !== undefined || input.middleName !== undefined ? {
+            licenseNumber: input.licenseNumber !== undefined ? input.licenseNumber?.trim() || null : input.printProfile?.driverLicenseNumber ?? current.licenseNumber,
+            contractPrintProfile: input.printProfile || input.licenseNumber !== undefined || input.passportNumber !== undefined || input.nearestRelativePhone !== undefined || input.firstName !== undefined || input.lastName !== undefined || input.middleName !== undefined ? {
               ...(current.contractPrintProfile ?? {}),...input.printProfile,
+              ...(input.licenseNumber !== undefined ? {driverLicenseNumber:input.licenseNumber?.trim()??""}:{}),
               ...(input.passportNumber !== undefined ? {driverPassport:input.passportNumber?.trim()??""}:{}),
               ...(input.nearestRelativePhone !== undefined ? {relativeContact:input.nearestRelativePhone?.trim()??""}:{}),
               ...((input.firstName!==undefined||input.lastName!==undefined||input.middleName!==undefined)?{driverName:[input.lastName?.trim()||current.lastName,input.firstName?.trim()||current.firstName,input.middleName!==undefined?input.middleName?.trim():current.middleName].filter(Boolean).join(" ")}:{}),

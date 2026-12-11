@@ -4,11 +4,13 @@ export const CONTRACT_PRINT_FIELDS = {
   representativeName: "ФИО создателя договора", representativeDocument: "IDN представителя", representativeIssuer: "Кем выдан документ представителя (МКК)", authorityNumber: "Номер доверенности", authorityDate: "Дата доверенности",
   sellerName: "Наименование компании", sellerInn: "ИНН компании", sellerRegistration: "Регистрационный номер компании", sellerOkpo: "ОКПО компании", sellerAddress: "Юридический адрес компании",
   driverName: "ФИО водителя", driverInn: "ПИН / ИНН водителя", driverPassport: "Паспорт водителя (серия и номер)", driverIssuer: "Кем выдан паспорт водителя (МКК)", driverPhone: "Телефон водителя", relativeContact: "Контакт родственника",
+  driverLicenseNumber: "Номер водительского удостоверения", driverLicenseIssuedDate: "Дата выдачи водительского удостоверения",
   driverBirthDate: "Дата рождения водителя", driverPassportIssuedDate: "Дата выдачи паспорта водителя", driverRegisteredAddress: "Адрес регистрации водителя", driverActualAddress: "Адрес проживания водителя",
   vehicleVin: "VIN автомобиля", vehicleYear: "Год выпуска", vehicleCategory: "Категория ТС", vehicleCountry: "Страна производства", vehicleChassisBody: "Номер шасси / кузова", vehicleColor: "Цвет", vehiclePower: "Мощность двигателя, л.с. / кВт", vehicleEngineType: "Тип двигателя", vehicleUnladenMass: "Масса без нагрузки, кг", vehicleRegistrationDocument: "Свидетельство о регистрации ТС", vehicleRegistrationDate: "Дата выдачи свидетельства ТС",
   principalAmount: "Стоимость автомобиля", principalAmountWords: "Стоимость прописью", dailyPayment: "Ежедневный платёж", dailyPaymentWords: "Платёж прописью", contractTerm: "Срок договора",
   vehicleMakeModel: "Марка и модель автомобиля", vehiclePlate: "Госномер автомобиля", reimbursement: "Возмещение страховки и GPS",
 } as const;
+export const OPTIONAL_CONTRACT_PRINT_FIELDS = ["driverRegisteredAddress"] as const;
 export type ContractPrintField = keyof typeof CONTRACT_PRINT_FIELDS;
 export type ContractPrintValues = Record<ContractPrintField, string>;
 export const REPRESENTATIVE_PROFILE_FIELDS = ["representativeDocument","representativeIssuer","authorityNumber","authorityDate"] as const;
@@ -29,5 +31,5 @@ export type ContractPrintPreparation = {
 export const COMPANY_PRINT_FIELDS=["sellerName","sellerInn","sellerRegistration","sellerOkpo","sellerAddress"] as const;
 export type CompanyPrintProfile=Pick<ContractPrintValues,typeof COMPANY_PRINT_FIELDS[number]>;
 export type OwnPrintProfile={representativeName:string;profile:RepresentativePrintProfile};
-export const DRIVER_PRINT_PROFILE_FIELDS=["driverName","driverInn","driverPassport","driverIssuer","relativeContact","driverBirthDate","driverPassportIssuedDate","driverRegisteredAddress","driverActualAddress"] as const;
+export const DRIVER_PRINT_PROFILE_FIELDS=["driverLicenseNumber","driverLicenseIssuedDate","driverName","driverInn","driverPassport","driverIssuer","relativeContact","driverBirthDate","driverPassportIssuedDate","driverRegisteredAddress","driverActualAddress"] as const;
 export type DriverPrintProfile=Partial<Pick<ContractPrintValues,typeof DRIVER_PRINT_PROFILE_FIELDS[number]>>;

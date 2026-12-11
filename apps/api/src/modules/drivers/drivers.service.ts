@@ -1,4 +1,4 @@
-import { normalizeDriverPrintProfile } from "../../common/contracts/driver-print-profile.js";
+import { normalizeDriverPrintProfile, assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { BadRequestException, ConflictException, Injectable } from "@nestjs/common";
 import type { DriverDayEventItem, DriverDetail, DriverListItem, DriverRiskStatusChangeItem } from "@gopark/contracts";
 import { makeDriverRepository, makeUserRepository } from "../../common/application/repository.factory.js";
@@ -47,9 +47,11 @@ export class DriversService {
     const digits = typeof input.phone === "string" ? input.phone.replace(/\D/g, "") : "";
     if (!input.firstName?.trim() || !input.lastName?.trim()) throw new BadRequestException("Заполните имя и фамилию водителя.");
     if (typeof input.phone !== "string" || !/^\+?[\d() .-]+$/.test(input.phone.trim()) || !/^\d{9,15}$/.test(digits)) throw new BadRequestException("Укажите корректный телефон водителя: от 9 до 15 цифр.");
+    const printProfile=normalizeDriverPrintProfile(input.printProfile);
+    if (printProfile) assertDriverLicenseProfile({...printProfile,driverLicenseNumber:input.licenseNumber?.trim()||printProfile.driverLicenseNumber});
     try {
       const user = await this.userRepository.createDriverAccount({
-        printProfile: normalizeDriverPrintProfile(input.printProfile),
+        printProfile,
         middleName: input.middleName?.trim(),
         firstName: input.firstName.trim(),
         lastName: input.lastName.trim(),
@@ -58,7 +60,7 @@ export class DriversService {
         nearestRelativePhone: input.nearestRelativePhone?.trim() || null,
         companyName: input.companyName?.trim() || null,
         managerId: input.managerId?.trim() || null,
-        licenseNumber: input.licenseNumber?.trim() || null,
+        licenseNumber: input.licenseNumber?.trim() || printProfile?.driverLicenseNumber || null,
         passportNumber: input.passportNumber?.trim() || null,
         weeklyDayOff: input.weeklyDayOff?.trim() || null,
         mustChangePassword: true,
@@ -93,6 +95,10 @@ export class DriversService {
 
     input.printProfile = normalizeDriverPrintProfile(input.printProfile);
     const before = await this.repository.getById(driverId);
+    if(input.printProfile && (input.printProfile.driverLicenseNumber!==undefined || input.printProfile.driverLicenseIssuedDate!==undefined)){
+      assertDriverLicenseProfile({...before?.printProfile,...input.printProfile,driverLicenseNumber:input.licenseNumber??input.printProfile.driverLicenseNumber??before?.licenseNumber??undefined});
+      if(input.licenseNumber===undefined)input.licenseNumber=input.printProfile.driverLicenseNumber;
+    }
     let updated: DriverListItem | null;
     try {
       updated = await this.repository.update(driverId, input);
