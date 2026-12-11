@@ -19,11 +19,15 @@ case "$OPERATION" in
     ;;
   prune-build-cache|prune-build-cache-small)
     build_cache_limit=2GB
-    if [ "$OPERATION" = prune-build-cache-small ]; then build_cache_limit=512MB; fi
+    build_cache_options=()
+    if [ "$OPERATION" = prune-build-cache-small ]; then
+      build_cache_limit=512MB
+      build_cache_options=(--all)
+    fi
     # Remove only regenerable, unused build cache. Running containers, tagged
     # release/rollback images, database volumes, uploads and backups are untouched.
     df -h "$BASE"
-    docker builder prune --force --keep-storage "$build_cache_limit"
+    docker builder prune --force "${build_cache_options[@]}" --keep-storage "$build_cache_limit"
     df -h "$BASE"
     docker system df
     ;;

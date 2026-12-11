@@ -21,8 +21,8 @@ test("company defaults do not reuse GoPark legal identifiers for a different com
  assert.equal(defaultCompanyPrintProfile("GO PARK").sellerInn,"02604202410294");assert.equal(defaultCompanyPrintProfile("GoPark Service").sellerInn,"");assert.equal(defaultCompanyPrintProfile("Другая компания").sellerName,"Другая компания");
 });
 
-test("registration address is optional in print, but required identity data remains protected",()=>{
- const values={...fixturePrintValues(),driverRegisteredAddress:""};
+test("registration and residence addresses are optional in print, but required identity data remains protected",()=>{
+ const values={...fixturePrintValues(),driverRegisteredAddress:"",driverActualAddress:""};
  assert.doesNotThrow(()=>validatePrintValues(values));
  assert.throws(()=>validatePrintValues({...values,driverInn:""}),/ПИН/);
  assert.doesNotThrow(()=>assertDriverLicenseProfile(values));

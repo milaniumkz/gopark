@@ -1,7 +1,7 @@
 import { assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { ContractPrintProfilesService } from "./contract-print-profiles.service.js";
 import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
-import { completeContractPrintTemplates, OPTIONAL_CONTRACT_PRINT_FIELDS, DRIVER_PRINT_PROFILE_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
+import { completeContractPrintTemplates, isOptionalContractPrintField, DRIVER_PRINT_PROFILE_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 import { makeUserRepository } from "../../common/application/repository.factory.js";
 import type { RequestUser } from "../rbac/request-user.js";
@@ -16,7 +16,7 @@ export function validatePrintValues(values:ContractPrintValues,templates:Contrac
   templates.documents.forEach(d=>d.pages.forEach(collect));
   for(const [key,label]of Object.entries(CONTRACT_PRINT_FIELDS)){
     if(!required.has(key))continue;
-    if(OPTIONAL_CONTRACT_PRINT_FIELDS.includes(key as "driverRegisteredAddress") && !values[key as keyof ContractPrintValues]?.trim())continue;
+    if(isOptionalContractPrintField(key) && !values[key as keyof ContractPrintValues]?.trim())continue;
     const value=values[key as keyof ContractPrintValues];
     if(typeof value!=="string" || !value.trim())throw new BadRequestException(`Заполните поле «${label}»`);
     if(value.length>1000 || /[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw new BadRequestException(`Некорректное значение поля «${label}»`);
@@ -88,7 +88,7 @@ export class ContractPrintService implements OnModuleDestroy {
     const values={...prepared.values};
     for(const key of Object.keys(CONTRACT_PRINT_FIELDS) as (keyof ContractPrintValues)[])if(!readOnly.has(key)){
       const v=(input as unknown as Record<string,unknown>)?.[key];
-      if(v===undefined && (key.startsWith("driverLicense") || OPTIONAL_CONTRACT_PRINT_FIELDS.includes(key as "driverRegisteredAddress")))continue;
+      if(v===undefined && (key.startsWith("driverLicense") || isOptionalContractPrintField(key)))continue;
       if(typeof v!=="string")throw new BadRequestException(`Заполните поле «${CONTRACT_PRINT_FIELDS[key]}»`);
       values[key]=v.trim();
     }

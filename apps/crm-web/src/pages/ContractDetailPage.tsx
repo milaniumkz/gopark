@@ -1,6 +1,7 @@
+import { contractPrintDraftKey, contractPrintDraftChanges } from "../lib/contract-print-draft";
 import { useRef } from "react";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
-import type { DriverPrintProfile } from "@gopark/contracts";
+import { DRIVER_PRINT_PROFILE_FIELDS, type DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { calculateContractEndDate, formatContractTerm } from "../lib/contract-term";
@@ -56,7 +57,7 @@ export function ContractDetailPage() {
   const [editStatus, setEditStatus] = useState("draft");
   const [contractMessage, setContractMessage] = useState<string | null>(null);
   const [contractSaving, setContractSaving] = useState(false);
-  const [searchParams] = useSearchParams();
+  const [searchParams,setSearchParams] = useSearchParams();
   const [isEditFormOpen, setIsEditFormOpen] = useState(searchParams.get("edit") === "1");
   const api = useApiQuery<ContractDetail>(`contracts/${contractId}`);
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
@@ -74,11 +75,25 @@ export function ContractDetailPage() {
     : 0;
   const driverMap = new Map((driversApi.data ?? []).map((item) => [item.id, item.fullName]));
   const vehicleMap = new Map((vehiclesApi.data ?? []).map((item) => [item.id, item.plateNumber]));
-  const licenseFieldsRef=useRef<HTMLDivElement>(null);
+  const editFormRef=useRef<HTMLDivElement>(null);
+  const driverFieldsDirty=useRef(false);
   const driverRecord = (driversApi.data ?? []).find((item) => item.id === api.data?.driverId);
+  useEffect(()=>{driverFieldsDirty.current=false;},[contractId]);
   useEffect(() => {
-    if (driverRecord) setEditDriverPrintProfile({...driverRecord.printProfile,driverLicenseNumber:driverRecord.licenseNumber??driverRecord.printProfile?.driverLicenseNumber??"",driverPassport:driverRecord.passportNumber??driverRecord.printProfile?.driverPassport??"",relativeContact:driverRecord.printProfile?.relativeContact??driverRecord.nearestRelativePhone??""});
-  }, [driverRecord]);
+    if (!driverRecord || !contractId || printContractId || driverFieldsDirty.current) return;
+    const source:DriverPrintProfile={...Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,driverRecord.printProfile?.[key]??""])),driverName:driverRecord.printProfile?.driverName??driverRecord.fullName,driverLicenseNumber:driverRecord.licenseNumber??driverRecord.printProfile?.driverLicenseNumber??"",driverPassport:driverRecord.passportNumber??driverRecord.printProfile?.driverPassport??"",relativeContact:driverRecord.printProfile?.relativeContact??driverRecord.nearestRelativePhone??""};
+    const key=contractPrintDraftKey(session.requestUserRole,session.requestUserId,contractId);
+    setEditDriverPrintProfile({...source,...contractPrintDraftChanges(key,source)});
+  }, [driverRecord,contractId,printContractId,session.requestUserId,session.requestUserRole]);
+  useEffect(()=>{
+    if(!isEditFormOpen || printContractId || api.data?.id!==contractId)return;
+    editFormRef.current?.scrollIntoView({block:"start",behavior:"smooth"});
+    editFormRef.current?.focus({preventScroll:true});
+  },[isEditFormOpen,printContractId,api.data?.id,contractId]);
+  function returnToEditor(){
+    setPrintContractId(null);setIsEditFormOpen(true);
+    const next=new URLSearchParams(searchParams);next.set("edit","1");setSearchParams(next,{replace:true});
+  }
   useEffect(() => { if (searchParams.get("edit") === "1") setIsEditFormOpen(true); }, [searchParams]);
   const driverCreditBalance = driverRecord?.creditBalance ?? 0;
   const driverLabel = api.data?.driverId
@@ -157,7 +172,7 @@ export function ContractDetailPage() {
       return;
     }
 
-    if(!validateFormFields(licenseFieldsRef.current)){setContractMessage("Заполните выделенные поля водительского удостоверения.");return;}
+    if(!validateFormFields(editFormRef.current)){setContractMessage("Заполните выделенные поля договора.");return;}
     setContractMessage(null);
     setContractSaving(true);
     try {
@@ -173,6 +188,7 @@ export function ContractDetailPage() {
         endDate: editEndDate || undefined,
         status: editStatus,
       });
+      driverFieldsDirty.current=false;
       await Promise.all([api.refetch(),driversApi.refetch()]);
       setContractMessage("Карточка договора обновлена. Документы можно открыть и распечатать снова.");
     } catch (error) {
@@ -238,7 +254,7 @@ export function ContractDetailPage() {
 
   return (
     <section className="page-stack contract-detail-page">
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} canPrepare={canEditContract} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} onBackToContract={returnToEditor} canPrepare={canEditContract} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -395,29 +411,34 @@ export function ContractDetailPage() {
               </div>
             ) : null}
             {canEditContract && isEditFormOpen ? (
-              <div className="quick-form">
-                <p className="quick-form__title">Редактировать договор</p>
+              <div className="quick-form contract-intake" ref={editFormRef} tabIndex={-1} aria-label="Редактирование договора" onInputCapture={e=>updateFormValidation(e.target)} onChangeCapture={e=>updateFormValidation(e.target)}>
+                <p className="quick-form__title">Редактировать договор № {api.data?.contractNumber}</p>
+                <p className="panel-note">Изменения сохраняются в этом договоре.</p>
                 <div className="form-grid">
-                  <input value={editContractNumber} onChange={(event) => setEditContractNumber(event.target.value)} placeholder="Номер договора" />
-                  <input value={editPrincipalAmount} onChange={(event) => setEditPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" />
-                  <input value={editFinancedAmount} onChange={(event) => setEditFinancedAmount(event.target.value)} placeholder="Рабочий контур" inputMode="numeric" />
-                  <input value={editInstallmentAmount} onChange={(event) => setEditInstallmentAmount(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" />
-                  <input value={editMonthlyInsuranceAmount} onChange={(event) => setEditMonthlyInsuranceAmount(event.target.value)} placeholder="Ежемесячная страховка" inputMode="numeric" />
-                  <input value={editMonthlyGpsAmount} onChange={(event) => setEditMonthlyGpsAmount(event.target.value)} placeholder="Ежемесячный GPS" inputMode="numeric" />
-                  <input value={editStartDate} onChange={(event) => setEditStartDate(event.target.value)} type="date" />
-                  <input value={editEndDate} onChange={(event) => setEditEndDate(event.target.value)} type="date" />
-                  <select value={editStatus} onChange={(event) => setEditStatus(event.target.value)}>
+                  <label className="field-group"><span>Водитель</span><input readOnly value={driverLabel}/></label>
+                  <label className="field-group"><span>Телефон водителя</span><input readOnly value={driverRecord?.phone??""}/></label>
+                  <label className="field-group"><span>Автомобиль</span><input readOnly value={vehicleLabel}/></label>
+                  <label className="field-group"><span>Марка и модель</span><input readOnly value={(vehiclesApi.data??[]).filter(v=>v.id===api.data?.carId).map(v=>`${v.make} ${v.model}`).join("")}/></label>
+                  <label className="field-group"><span>Номер договора *</span><input required value={editContractNumber} onChange={(event) => setEditContractNumber(event.target.value)} placeholder="Номер договора" /></label>
+                  <label className="field-group"><span>Сумма договора *</span><input required value={editPrincipalAmount} onChange={(event) => setEditPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
+                  <label className="field-group"><span>Основной долг договора *</span><input required value={editFinancedAmount} onChange={(event) => setEditFinancedAmount(event.target.value)} placeholder="Рабочий контур" inputMode="numeric" /></label>
+                  <label className="field-group"><span>Ежедневный платёж *</span><input required value={editInstallmentAmount} onChange={(event) => setEditInstallmentAmount(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
+                  <label className="field-group"><span>Ежемесячная страховка</span><input value={editMonthlyInsuranceAmount} onChange={(event) => setEditMonthlyInsuranceAmount(event.target.value)} placeholder="Ежемесячная страховка" inputMode="numeric" /></label>
+                  <label className="field-group"><span>Ежемесячный GPS</span><input value={editMonthlyGpsAmount} onChange={(event) => setEditMonthlyGpsAmount(event.target.value)} placeholder="Ежемесячный GPS" inputMode="numeric" /></label>
+                  <label className="field-group"><span>Дата начала договора *</span><input required value={editStartDate} onChange={(event) => setEditStartDate(event.target.value)} type="date" /></label>
+                  <label className="field-group"><span>Дата окончания договора *</span><input required value={editEndDate} onChange={(event) => setEditEndDate(event.target.value)} type="date" /></label>
+                  <label className="field-group"><span>Статус договора</span><select value={editStatus} onChange={(event) => setEditStatus(event.target.value)}>
                     <option value="draft">Черновик</option>
                     <option value="active">Активный</option>
                     <option value="closed">Выкуплен</option>
                     <option value="defaulted">Проблемный</option>
                     <option value="terminated">Расторгнут</option>
-                  </select>
+                  </select></label>
                 </div>
                 <p className="panel-note">
                   Если по графику уже были оплаты или подтверждённые переносы, CRM не даст перестроить график и вернёт понятную ошибку.
                 </p>
-                <div className="form-grid contract-intake" ref={licenseFieldsRef} onInputCapture={e=>updateFormValidation(e.target)} onChangeCapture={e=>updateFormValidation(e.target)}><DriverPrintFields value={editDriverPrintProfile} onChange={setEditDriverPrintProfile} includePassport includeRelative/></div>
+                <div className="form-grid"><DriverPrintFields value={editDriverPrintProfile} onChange={next=>{driverFieldsDirty.current=true;setEditDriverPrintProfile(next);}} includePassport includeRelative/></div>
                   <div className="toolbar">
                   <button disabled={contractSaving} onClick={() => void handleSaveContract()}>
                     {contractSaving ? "Сохраняем..." : "Сохранить договор"}

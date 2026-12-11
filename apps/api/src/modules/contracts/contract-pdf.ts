@@ -1,12 +1,12 @@
 import PDFDocument from "pdfkit";
 import { existsSync } from "node:fs";
 import { resolve } from "node:path";
-import type { ContractPrintTemplateSet, ContractPrintValues, PrintNode } from "@gopark/contracts";
+import { isOptionalContractPrintField, type ContractPrintTemplateSet, type ContractPrintValues, type PrintNode } from "@gopark/contracts";
 
 type Run={text:string;bold:boolean;italic:boolean};
 export function printNodeText(node:PrintNode,values:ContractPrintValues):string {
   if(node.type==="printField"){
-    const key=node.attrs?.key as keyof ContractPrintValues;const value=values[key]||(key==="driverRegisteredAddress"?"—":"");
+    const key=node.attrs?.key as keyof ContractPrintValues;const value=values[key]||(isOptionalContractPrintField(key)?"—":"");
     return key.endsWith("Date")&&/^\d{4}-\d{2}-\d{2}$/.test(value)?value.split("-").reverse().join("."):value;
   }
   if(node.type==="text")return node.text??"";
