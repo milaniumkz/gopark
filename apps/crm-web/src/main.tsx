@@ -4,6 +4,7 @@ import { RouterProvider } from "react-router-dom";
 import { router } from "./router";
 import { loadCrmSession, loginCrm, logoutCrm, type CrmAuthSession } from "./lib/auth";
 import "./styles.css";
+import "./crm-theme.css";
 import { LoginPage } from "./ui/LoginPage";
 import { AuthProvider } from "./ui/AuthContext";
 function registerCrmBrowserPush() {

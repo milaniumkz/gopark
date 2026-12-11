@@ -1,0 +1,248 @@
+/* Shared CRM controls and surfaces, based on the approved STO working journal.
+   Geometry of calendars, workshops, chat messages and printable documents stays local. */
+:root {
+  --crm-font-family: "Inter", "Segoe UI", Arial, sans-serif;
+  --crm-font-body: 14px;
+  --crm-font-meta: 12px;
+  --crm-font-title: 28px;
+  --crm-font-section: 18px;
+  --crm-font-value: 24px;
+  --crm-text: #111111;
+  --crm-line: #e1e7f0;
+  --crm-surface: #ffffff;
+  --crm-subtle: #f7f9fc;
+  --crm-accent: #2869e7;
+  --crm-accent-soft: #dbe9ff;
+  --crm-radius: 12px;
+  --crm-control-radius: 8px;
+}
+.crm-theme {
+  --bg: #f5f7fb;
+  --panel: var(--crm-surface);
+  --panel-strong: var(--crm-surface);
+  --panel-border: var(--crm-line);
+  --text: var(--crm-text);
+  --muted: #343e4c;
+  --primary: var(--crm-accent);
+  --shadow: 0 2px 8px #1d355205;
+  font-family: var(--crm-font-family);
+  font-size: var(--crm-font-body);
+  line-height: 1.45;
+  color: var(--crm-text);
+}
+.crm-theme .page :where(*):not(.tiptap, .tiptap *, .editor-sheet .print-field-token) {
+  font-family: var(--crm-font-family);
+}
+.crm-theme .page :is(p, li, dt, dd, td, th, label, input, textarea, select, button, small, summary,
+  .eyebrow, .hero-card__eyebrow, .panel-note, .empty-panel, .permission-note, .muted,
+  .table-link, .table-meta, .badge, .chip, .status-badge, .stack-list__meta, .stack-list__eyebrow):not(.tiptap, .tiptap *) {
+  font-size: var(--crm-font-body);
+  line-height: 1.45;
+}
+.crm-theme .page :is(.page-stack, .sto-theme-v2, .parts-design-v2, .directories-page) {
+  font-size: var(--crm-font-body);
+  color: var(--crm-text);
+}
+.crm-theme .page .page-stack {gap: 16px; min-width: 0;}
+.crm-theme .page :is(.hero-card, .panel, .directory-card) {
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-surface);
+  box-shadow: 0 2px 8px #1d355205;
+  min-width: 0;
+}
+.crm-theme .page .panel {padding: 18px;}
+.crm-theme .page .hero-card {padding: 20px; min-height: 0;}
+.crm-theme .page :is(h2,h3):not(.tiptap, .tiptap *) {font-size: var(--crm-font-section); line-height: 1.35; color: var(--crm-text);}
+.crm-theme .page :is(.hero-card, .sto-page-header) :is(h1, h2) {
+  color: var(--crm-text);
+  font-size: var(--crm-font-title);
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.3px;
+  margin: 0 0 8px;
+}
+.crm-theme .page :is(.panel__title h3, .quick-form__title, .directory-card h2) {
+  font-size: var(--crm-font-section);
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--crm-text);
+}
+.crm-theme .page .panel__title {gap: 10px; margin-bottom: 14px; flex-wrap: wrap;}
+.crm-theme .page :is(.hero-card__main > p, .hero-card > p, .sto-page-header p, .table-meta, .panel-note, .empty-panel p) {
+  color: var(--crm-text);
+  line-height: 1.5;
+}
+.crm-theme .page :is(.hero-card__eyebrow, .eyebrow) {font-size: var(--crm-font-meta); letter-spacing: .04em;}
+.crm-theme .page :is(.hero-card__actions, .row-actions, .toolbar) {gap: 8px; flex-wrap: wrap;}
+.crm-theme .page :is(button:not([class]), .button, .button-link, .button-secondary, .button--secondary,
+  .topbar__button, .contract-form-toggle):not(.metric-card, .sto-stat, .calendar-cell, .payment-calendar__cell) {
+  font-family: var(--crm-font-family);
+  font-size: var(--crm-font-body);
+  font-weight: 600;
+  line-height: 1.3;
+  min-height: 38px;
+  padding: 9px 13px;
+  border: 1px solid #91b7ef;
+  border-radius: var(--crm-control-radius);
+  background: var(--crm-accent-soft);
+  color: var(--crm-text);
+  box-shadow: none;
+  cursor: pointer;
+  white-space: normal;
+}
+.crm-theme .page :is(.button-secondary, .button--secondary, .contract-form-toggle) {
+  border-color: var(--crm-line);
+  background: var(--crm-surface);
+  color: var(--crm-text);
+}
+.crm-theme .page :is(button, .button, .button-link):disabled {opacity: .55; cursor: not-allowed;}
+.crm-theme .page :is(button, a, input, select, textarea, summary):focus-visible {
+  outline: 2px solid var(--crm-accent);
+  outline-offset: 2px;
+}
+.crm-theme .page :is(input, select, textarea):not([type="checkbox"], [type="radio"], [type="file"], [type="range"]):not(.tiptap *) {
+  border: 1px solid #dbe3ef;
+  border-radius: var(--crm-control-radius);
+  background: var(--crm-surface);
+  color: var(--crm-text);
+  font-size: var(--crm-font-body);
+  min-height: 40px;
+  padding: 9px 10px;
+  max-width: 100%;
+  min-width: 0;
+}
+.crm-theme .page input[readonly] {background: var(--crm-subtle);}
+.crm-theme .page textarea {height: auto; resize: vertical;}
+.crm-theme .page :is(input, textarea)::placeholder {color: #475569; opacity: 1;}
+.crm-theme .page .field-group {min-width: 0; gap: 6px;}
+.crm-theme .page .field-group > span {color: var(--crm-text); font-weight: 500;}
+.crm-theme .page .quick-form {background: var(--crm-subtle); border-color: var(--crm-line); border-radius: 10px; padding: 14px; gap: 12px;}
+.crm-theme .page .form-grid {gap: 12px; min-width: 0; align-items: start;}
+.crm-theme .page :is(.data-table th, .data-table td) {padding: 12px; border-bottom: 1px solid var(--crm-line); vertical-align: top;}
+.crm-theme .page .data-table th {background: var(--crm-subtle); color: var(--crm-text); font-weight: 600; text-transform: none; letter-spacing: 0;}
+.crm-theme .page .data-table tbody tr:hover {background: #f0f5fd;}
+.crm-theme .page .table-scroll {overflow-x: auto; max-width: 100%;}
+.crm-theme .page .table-link {color: #174da2; text-decoration: underline; text-underline-offset: 3px; font-weight: 600;}
+.crm-theme .page :is(.stats-grid, .users-stats-grid, .dashboard-summary-grid--parkpro) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+.crm-theme .page .metric-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 6px;
+  width: auto;
+  min-width: 0;
+  min-height: 88px;
+  padding: 14px 16px;
+  border: 1px solid var(--crm-line);
+  border-radius: var(--crm-radius);
+  background: var(--crm-surface);
+  box-shadow: 0 2px 8px #1d355205;
+  color: var(--crm-text);
+  text-align: left;
+}
+.crm-theme .page .metric-card::before, .crm-theme .page .metric-card::after {content: none;}
+.crm-theme .page .metric-card .metric-card__top {display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0;}
+.crm-theme .page .metric-card span {font-size: var(--crm-font-body); line-height: 1.4; color: var(--crm-text); font-weight: 500;}
+.crm-theme .page .metric-card > strong {
+  display: block;
+  height: auto;
+  width: auto;
+  min-height: 0;
+  min-width: 0;
+  aspect-ratio: auto;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: var(--crm-font-value);
+  line-height: 1.25;
+  font-weight: 700;
+  color: var(--crm-text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.crm-theme .page .metric-card--green > strong {color: #258161;}
+.crm-theme .page .metric-card--orange > strong {color: #b95724;}
+.crm-theme .page .metric-card--purple > strong {color: #7542a6;}
+.crm-theme .page .metric-card :is(.metric-card__sub, .metric-card__meta) {display: block; margin: 0; font-size: var(--crm-font-meta); line-height: 1.4; color: var(--crm-text);}
+.crm-theme .page .metric-card .metric-card__icon {position: static; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 6px; background: #edf4ff; color: var(--crm-accent); flex-shrink: 0;}
+.crm-theme .page .entity-modal {border: 1px solid var(--crm-line); border-radius: 14px; box-shadow: 0 18px 64px #1d35522b;}
+.crm-theme .page .entity-modal__header {padding: 16px 20px; background: var(--crm-surface); border-bottom: 1px solid var(--crm-line);}
+.crm-theme .page .entity-modal__header h3 {font-size: 20px; line-height: 1.3; margin: 4px 0;}
+.crm-theme .page .entity-modal__body {padding: 18px 20px;}
+.crm-theme .page :is(.badge, .chip, .status-badge) {border-radius: 6px; font-size: var(--crm-font-body);}
+.crm-theme .page :is([role="alert"], .directory-error, .catalog-error, .login-error) {color: #b42318;}
+.crm-theme .page .form-field-invalid {border: 2px solid #d92d20 !important; background: #fff3f2 !important;}
+.crm-theme .page label[data-validation-error]::after {color: #b42318;}
+.crm-theme .page :is(.empty-panel, .permission-note) {line-height: 1.5;}
+.crm-theme .sidebar {font-family: var(--crm-font-family); background: var(--crm-surface); border-right: 1px solid var(--crm-line);}
+.crm-theme .nav__link {font-size: var(--crm-font-body); font-weight: 600; border-radius: 8px;}
+.crm-theme .brand__copy h1 {font-size: 20px;}
+.crm-theme .brand__copy p, .crm-theme .sidebar-footer__button, .crm-theme .user-pill {font-size: var(--crm-font-meta);}
+.crm-page-guide {display: grid; gap: 4px; padding: 0 2px 12px; color: var(--crm-text);}
+.crm-page-guide__path {font-size: var(--crm-font-meta); line-height: 1.4; letter-spacing: .02em;}
+.crm-page-guide p {margin: 0; font-size: var(--crm-font-body); line-height: 1.5;}
+/* Match workspace typography in the calendar portal, outside the app shell. */
+.date-range-calendar {font-family: var(--crm-font-family); font-size: var(--crm-font-body);}
+.date-range-calendar :is(button, span, label) {font-family: var(--crm-font-family); font-size: var(--crm-font-body);}
+.crm-theme .date-range-trigger {font-size: var(--crm-font-body);}
+.crm-theme .page .sto-page-header {padding-bottom: 16px;}
+.crm-theme .page .sto-breadcrumb {display: none;}
+.crm-theme .page .sto-department .hero-card {border-radius: 12px 12px 0 0; padding: 18px 20px; box-shadow: none;}
+.crm-theme .page .sto-department .hero-card h2 {font-size: var(--crm-font-section);}
+.crm-theme .page .sto-theme-v2 .sto-stat > strong {font-size: var(--crm-font-value);}
+.crm-theme .page .sto-theme-v2 .sto-detail :is(span, b, time, li, p) {font-size: var(--crm-font-body) !important;}
+@media(max-width: 700px) {
+  .crm-theme .page :is(.panel, .hero-card) {padding: 14px;}
+  .crm-theme .page :is(.hero-card, .sto-page-header) :is(h1, h2) {font-size: 24px;}
+  .crm-theme .page :is(.stats-grid, .users-stats-grid, .dashboard-summary-grid--parkpro) {grid-template-columns: repeat(2, minmax(0, 1fr));}
+  .crm-theme .page .metric-card {padding: 12px; min-height: 82px;}
+  .crm-theme .page .metric-card > strong {font-size: 20px;}
+  .crm-theme .page .entity-modal__body {padding: 14px;}
+}
+@media(max-width: 380px) {
+  .crm-theme .page :is(.stats-grid, .users-stats-grid, .dashboard-summary-grid--parkpro) {grid-template-columns: minmax(0, 1fr);}
+}
+.crm-theme .page .dashboard-summary-grid--parkpro {grid-template-columns: repeat(3, minmax(0, 1fr));}
+.crm-theme .page .hero-inline-metric {border-radius: 8px; border-color: var(--crm-line);}
+.crm-theme .page .hero-inline-metric :is(span, strong) {font-size: var(--crm-font-body); line-height: 1.4;}
+.crm-theme .page .sto-theme-v2 :is(.sto-stat > span, .sto-filters label, .sto-extra-filters, .sto-status-tabs button,
+ .sto-status-tabs button > span, .sto-record-plate, .sto-card-dates dt, .sto-card-dates dd, .sto-record-reason, .sto-mobile-label) {color: var(--crm-text);}
+@media(max-width: 700px) {.crm-theme .page .dashboard-summary-grid--parkpro {grid-template-columns: repeat(2, minmax(0, 1fr));}}
+@media(max-width: 380px) {.crm-theme .page .dashboard-summary-grid--parkpro {grid-template-columns: minmax(0, 1fr);}}
+/* Icon-only work-order controls retain their small grid cell and accessible name. */
+.crm-theme .page .sto-theme-v2 .sto-detail .sto-order-row > .button {font-size: 0; width: 32px; min-height: 36px; padding: 3px; background: transparent; border: 0;}
+.crm-mobile-menu-toggle, .crm-mobile-menu-backdrop {display: none;}
+@media(max-width: 700px) {
+  .crm-theme.shell {display: block; grid-template-columns: minmax(0, 1fr);}
+  .crm-theme > .sidebar {display: none;}
+  .crm-theme .content {width: 100%; min-width: 0; padding: 12px;}
+  .crm-theme .sidebar-reopen {display: none;}
+  .crm-theme .crm-mobile-menu-toggle {display: inline-flex; align-items: center; font: 600 14px/1.3 var(--crm-font-family); padding: 10px 14px; border: 1px solid var(--crm-line); border-radius: 8px; background: #fff; color: var(--crm-text); margin-bottom: 12px; cursor: pointer;}
+  .crm-theme.crm-mobile-menu-open > .sidebar {display: flex; position: fixed; inset: 0 auto 0 0; z-index: 1101; width: min(300px, calc(100vw - 48px)); height: 100dvh; padding: 16px 10px 10px; border-right: 1px solid var(--crm-line); overflow: hidden; box-shadow: 8px 0 32px #1d355233;}
+  .crm-theme.crm-mobile-menu-open .sidebar__body {min-height: 0; overflow-y: auto; flex: 1;}
+  .crm-theme.crm-mobile-menu-open .sidebar-footer {flex-shrink: 0;}
+  .crm-theme .crm-mobile-menu-backdrop {display: block; position: fixed; inset: 0; z-index: 1100; border: 0; padding: 0; border-radius: 0; background: #0f172a66;}
+}
+.crm-theme .page :is(.hero-card__main, .hero-card__actions) {min-width: 0; max-width: 100%;}
+@media(max-width: 700px) {
+  .crm-theme .page .hero-card:has(> .hero-card__main) {display: flex; flex-direction: column; align-items: stretch; gap: 14px;}
+  .crm-theme .page :is(.hero-card__main, .hero-card__actions) {width: 100%; min-width: 0;}
+  .crm-theme .page .hero-card__actions {align-items: stretch;}
+  .crm-theme .page .settings-page .form-grid {grid-template-columns: minmax(0, 1fr);}
+  /* Reset desktop-only spans, including the inline company editor span. */
+  .crm-theme .page .settings-page .form-grid > * {grid-column: auto !important; min-width: 0;}
+}
+.crm-theme .page .table-link {white-space: normal; overflow-wrap: anywhere; max-width: 100%;}
+.crm-theme .page :is(.metric-card[aria-pressed="true"], .metric-card--active, .metric-card--selected) {border-color: var(--crm-accent); background: #edf4ff; box-shadow: inset 0 -2px var(--crm-accent);}
+.crm-theme .page :is(.document-pages, .template-sidebar, .editor-toolbar) button[aria-pressed="true"] {background: #cfe1ff; border-color: var(--crm-accent); box-shadow: inset 0 -2px var(--crm-accent);}
+.crm-theme .page .contract-action-item--danger {color: #b42318;}
