@@ -1,3 +1,5 @@
+import { useRef } from "react";
+import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
@@ -72,9 +74,10 @@ export function ContractDetailPage() {
     : 0;
   const driverMap = new Map((driversApi.data ?? []).map((item) => [item.id, item.fullName]));
   const vehicleMap = new Map((vehiclesApi.data ?? []).map((item) => [item.id, item.plateNumber]));
+  const licenseFieldsRef=useRef<HTMLDivElement>(null);
   const driverRecord = (driversApi.data ?? []).find((item) => item.id === api.data?.driverId);
   useEffect(() => {
-    if (driverRecord) setEditDriverPrintProfile({...driverRecord.printProfile,driverPassport:driverRecord.passportNumber??driverRecord.printProfile?.driverPassport??"",relativeContact:driverRecord.printProfile?.relativeContact??driverRecord.nearestRelativePhone??""});
+    if (driverRecord) setEditDriverPrintProfile({...driverRecord.printProfile,driverLicenseNumber:driverRecord.licenseNumber??driverRecord.printProfile?.driverLicenseNumber??"",driverPassport:driverRecord.passportNumber??driverRecord.printProfile?.driverPassport??"",relativeContact:driverRecord.printProfile?.relativeContact??driverRecord.nearestRelativePhone??""});
   }, [driverRecord]);
   useEffect(() => { if (searchParams.get("edit") === "1") setIsEditFormOpen(true); }, [searchParams]);
   const driverCreditBalance = driverRecord?.creditBalance ?? 0;
@@ -154,6 +157,7 @@ export function ContractDetailPage() {
       return;
     }
 
+    if(!validateFormFields(licenseFieldsRef.current)){setContractMessage("Заполните выделенные поля водительского удостоверения.");return;}
     setContractMessage(null);
     setContractSaving(true);
     try {
@@ -413,7 +417,7 @@ export function ContractDetailPage() {
                 <p className="panel-note">
                   Если по графику уже были оплаты или подтверждённые переносы, CRM не даст перестроить график и вернёт понятную ошибку.
                 </p>
-                <div className="form-grid contract-intake"><DriverPrintFields value={editDriverPrintProfile} onChange={setEditDriverPrintProfile} includePassport includeRelative/></div>
+                <div className="form-grid contract-intake" ref={licenseFieldsRef} onInputCapture={e=>updateFormValidation(e.target)} onChangeCapture={e=>updateFormValidation(e.target)}><DriverPrintFields value={editDriverPrintProfile} onChange={setEditDriverPrintProfile} includePassport includeRelative/></div>
                   <div className="toolbar">
                   <button disabled={contractSaving} onClick={() => void handleSaveContract()}>
                     {contractSaving ? "Сохраняем..." : "Сохранить договор"}

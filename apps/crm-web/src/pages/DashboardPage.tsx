@@ -1,3 +1,4 @@
+import { ContractCreatorField } from "../ui/ContractCreatorField";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { saveContractIntake } from "../lib/contract-intake";
@@ -301,7 +302,6 @@ export function DashboardPage() {
   const [quickDriverLastName, setQuickDriverLastName] = useState("");
   const [quickDriverPhone, setQuickDriverPhone] = useState("");
   const [quickDriverNearestRelativePhone, setQuickDriverNearestRelativePhone] = useState("");
-  const [quickDriverLicenseNumber, setQuickDriverLicenseNumber] = useState("");
   const [quickDriverPassportNumber, setQuickDriverPassportNumber] = useState("");
   const [quickDriverWeeklyDayOff, setQuickDriverWeeklyDayOff] = useState("");
   const [quickManagerId, setQuickManagerId] = useState("");
@@ -821,7 +821,7 @@ export function DashboardPage() {
           lastName: quickDriverLastName,
           phone: quickDriverPhone,
           nearestRelativePhone: quickDriverNearestRelativePhone || undefined,
-          licenseNumber: quickDriverLicenseNumber || undefined,
+          licenseNumber: quickDriverPrintProfile.driverLicenseNumber || undefined,
           passportNumber: quickDriverPassportNumber || undefined,
           printProfile: quickDriverPrintProfile,
           companyName: quickCompanyName || undefined,
@@ -883,7 +883,6 @@ export function DashboardPage() {
       setQuickDriverLastName("");
       setQuickDriverPhone("");
       setQuickDriverNearestRelativePhone("");
-      setQuickDriverLicenseNumber("");
       setQuickDriverPassportNumber("");
       setQuickDriverWeeklyDayOff("");
       setQuickManagerId("");
@@ -1267,14 +1266,13 @@ export function DashboardPage() {
               {!canUseQuickCreate ? (
                 <ReadOnlyNotice message="Для полного сценария нужны права на создание водителя, авто и договора." />
               ) : null}
-              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label></div>
+              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label><ContractCreatorField/></div>
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
                 <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>setQuickDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
                 <label className="field-group"><span>Телефон родственника *</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
-                <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={quickDriverLicenseNumber} onChange={(event) => setQuickDriverLicenseNumber(event.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
                 <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={quickDriverPrintProfile} onChange={setQuickDriverPrintProfile} required/>
                 <label className="field-group"><span>Выходной водителя</span><select value={quickDriverWeeklyDayOff} onChange={(event) => setQuickDriverWeeklyDayOff(event.target.value)}>
                   <option value="">Выходной не выбран</option>

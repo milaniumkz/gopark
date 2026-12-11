@@ -1,3 +1,7 @@
+import { formatLicenseExperience } from "../lib/driver-license";
+import { getLocalDateOnly } from "../lib/utils";
+import { validateFormFields, updateFormValidation } from "../lib/form-validation";
+import { useRef } from "react";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { hasCrmAccess, hasCrmCapability } from "../lib/crm-access";
@@ -145,6 +149,8 @@ export function DriverDetailPage() {
   const [editFirstName, setEditFirstName] = useState("");
   const [editLastName, setEditLastName] = useState("");
   const [editPhone, setEditPhone] = useState("");
+  const licenseFormRef=useRef<HTMLDivElement>(null);
+  const [editLicenseIssuedDate,setEditLicenseIssuedDate]=useState("");
   const [editLicenseNumber, setEditLicenseNumber] = useState("");
   const [editPassportNumber, setEditPassportNumber] = useState("");
   const [editNearestRelativePhone, setEditNearestRelativePhone] = useState("");
@@ -329,12 +335,13 @@ export function DriverDetailPage() {
     setEditLastName(parts.slice(1).join(" "));
     setEditPhone(api.data?.phone ?? "");
     setEditLicenseNumber(api.data?.licenseNumber ?? "");
+    setEditLicenseIssuedDate(api.data?.printProfile?.driverLicenseIssuedDate??"");
     setEditPassportNumber(api.data?.passportNumber ?? "");
     setEditNearestRelativePhone(api.data?.nearestRelativePhone ?? "");
     setEditCompanyName(api.data?.companyName ?? "");
     setEditWeeklyDayOff(api.data?.weeklyDayOff ?? "");
     setEditStatus(api.data?.status ?? "active");
-  }, [api.data?.companyName, api.data?.fullName, api.data?.licenseNumber, api.data?.nearestRelativePhone, api.data?.passportNumber, api.data?.phone, api.data?.status, api.data?.weeklyDayOff]);
+  }, [api.data?.printProfile?.driverLicenseIssuedDate, api.data?.companyName, api.data?.fullName, api.data?.licenseNumber, api.data?.nearestRelativePhone, api.data?.passportNumber, api.data?.phone, api.data?.status, api.data?.weeklyDayOff]);
 
   useEffect(() => {
     setSelectedStatusRequestIds((current) =>
@@ -371,6 +378,7 @@ export function DriverDetailPage() {
       return;
     }
 
+    if(!validateFormFields(licenseFormRef.current)){setProfileMessage("Заполните выделенные поля водительского удостоверения.");return;}
     setProfileMessage(null);
     setProfileSaving(true);
     try {
@@ -379,6 +387,7 @@ export function DriverDetailPage() {
         lastName: editLastName.trim(),
         phone: editPhone.trim(),
         licenseNumber: editLicenseNumber.trim(),
+        printProfile:{...api.data.printProfile,driverLicenseNumber:editLicenseNumber.trim(),driverLicenseIssuedDate:editLicenseIssuedDate},
         passportNumber: editPassportNumber.trim(),
         nearestRelativePhone: editNearestRelativePhone.trim(),
         companyName: editCompanyName.trim() || null,
@@ -837,6 +846,8 @@ export function DriverDetailPage() {
               <div><span>Автомобиль</span><strong>{assignedCarLabel}</strong></div>
               <div><span>Свободный остаток</span><strong>{formatCurrency(api.data?.creditBalance ?? 0)}</strong></div>
               <div><span>Вод. удостоверение</span><strong>{api.data?.licenseNumber ?? "Не указано"}</strong></div>
+              <div><span>Дата выдачи водительского удостоверения</span><strong>{formatDateOnly(api.data?.printProfile?.driverLicenseIssuedDate)}</strong></div>
+              <div><span>Стаж по дате выдачи</span><strong>{formatLicenseExperience(api.data?.printProfile?.driverLicenseIssuedDate??"")}</strong></div>
               <div><span>Удостоверение личности</span><strong>{api.data?.passportNumber ?? "Не указано"}</strong></div>
               <div><span>Близкий родственник</span><strong>{api.data?.nearestRelativePhone ?? "Не указан"}</strong></div>
             </div>
@@ -870,13 +881,14 @@ export function DriverDetailPage() {
               </div>
             ) : null}
             {canEditDriver && isProfileFormOpen ? (
-              <div className="quick-form">
+              <div className="quick-form contract-intake" ref={licenseFormRef} onInputCapture={e=>updateFormValidation(e.target)} onChangeCapture={e=>updateFormValidation(e.target)}>
                 <p className="quick-form__title">Редактировать карточку</p>
                 <div className="form-grid">
                   <input value={editFirstName} onChange={(event) => setEditFirstName(event.target.value)} placeholder="Имя" />
                   <input value={editLastName} onChange={(event) => setEditLastName(event.target.value)} placeholder="Фамилия" />
                   <input value={editPhone} onChange={(event) => setEditPhone(event.target.value)} placeholder="Телефон" />
-                  <input value={editLicenseNumber} onChange={(event) => setEditLicenseNumber(event.target.value)} placeholder="Вод. удостоверение" />
+                  <label className="field-group"><span>Номер водительского удостоверения *</span><input required value={editLicenseNumber} onChange={e=>setEditLicenseNumber(e.target.value)} placeholder="Вод. удостоверение"/></label>
+                  <label className="field-group"><span>Дата выдачи водительского удостоверения *</span><input required type="date" max={getLocalDateOnly()} value={editLicenseIssuedDate} onChange={e=>setEditLicenseIssuedDate(e.target.value)}/><small>Стаж: {formatLicenseExperience(editLicenseIssuedDate)}</small></label>
                   <input value={editPassportNumber} onChange={(event) => setEditPassportNumber(event.target.value)} placeholder="Удостоверение личности" />
                   <input
                     value={editNearestRelativePhone}

@@ -94,7 +94,6 @@ export function DriversPage() {
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
   const [nearestRelativePhone, setNearestRelativePhone] = useState("");
-  const [licenseNumber, setLicenseNumber] = useState("");
   const [passportNumber, setPassportNumber] = useState("");
   const [companyName, setCompanyName] = useState("");
   const [weeklyDayOff, setWeeklyDayOff] = useState("");
@@ -369,7 +368,7 @@ export function DriversPage() {
       lastName,
       phone,
       nearestRelativePhone: nearestRelativePhone || undefined,
-      licenseNumber: licenseNumber || undefined,
+      licenseNumber: driverPrintProfile.driverLicenseNumber || undefined,
       passportNumber: passportNumber || undefined,
       companyName: companyName || undefined,
       weeklyDayOff: weeklyDayOff || undefined,
@@ -382,7 +381,6 @@ export function DriversPage() {
     setLastName("");
     setPhone("");
     setNearestRelativePhone("");
-    setLicenseNumber("");
     setPassportNumber("");
     setCompanyName("");
     setWeeklyDayOff("");
@@ -788,7 +786,6 @@ export function DriversPage() {
                 <label className="field-group"><span>Имя *</span><input required ref={firstNameInputRef} value={firstName} onChange={(e) => setFirstName(e.target.value)} placeholder="Имя" /></label>
                 <label className="field-group"><span>Фамилия *</span><input required value={lastName} onChange={(e) => setLastName(e.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={middleName} onChange={e=>setMiddleName(e.target.value)} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="Телефон" /></label>
-                <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={licenseNumber} onChange={(e) => setLicenseNumber(e.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
                 <label className="field-group"><span>Паспорт / ID: серия и номер</span><input value={passportNumber} onChange={(e) => setPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={driverPrintProfile} onChange={setDriverPrintProfile}/>
                 <label className="field-group"><span>Телефон ближайшего родственника</span><input
                   value={nearestRelativePhone}

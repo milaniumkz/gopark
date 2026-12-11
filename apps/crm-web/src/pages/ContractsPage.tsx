@@ -1,3 +1,4 @@
+import { ContractCreatorField } from "../ui/ContractCreatorField";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { SearchableSelect } from "../ui/SearchableSelect";
@@ -150,7 +151,6 @@ export function ContractsPage() {
   const [newDriverFirstName, setNewDriverFirstName] = useState("");
   const [newDriverLastName, setNewDriverLastName] = useState("");
   const [newDriverPhone, setNewDriverPhone] = useState("");
-  const [newDriverLicenseNumber, setNewDriverLicenseNumber] = useState("");
   const [newDriverPassportNumber, setNewDriverPassportNumber] = useState("");
   const [newDriverNearestRelativePhone, setNewDriverNearestRelativePhone] = useState("");
   const [newDriverWeeklyDayOff, setNewDriverWeeklyDayOff] = useState("");
@@ -270,7 +270,7 @@ export function ContractsPage() {
 
   useEffect(() => {
     const driver = availableDrivers.find(d => d.id === driverId);
-    setExistingDriverPrintProfile({...driver?.printProfile,driverPassport:driver?.passportNumber??driver?.printProfile?.driverPassport??"",relativeContact:driver?.printProfile?.relativeContact??driver?.nearestRelativePhone??""});
+    setExistingDriverPrintProfile({...driver?.printProfile,driverLicenseNumber:driver?.licenseNumber??driver?.printProfile?.driverLicenseNumber??"",driverPassport:driver?.passportNumber??driver?.printProfile?.driverPassport??"",relativeContact:driver?.printProfile?.relativeContact??driver?.nearestRelativePhone??""});
   }, [driverId, drivers.data]);
   const driverMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.fullName])), [availableDrivers]);
   const driverWeekOffMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.weeklyDayOff ?? ""])), [availableDrivers]);
@@ -500,7 +500,7 @@ export function ContractsPage() {
           lastName: newDriverLastName.trim(),
           phone: newDriverPhone.trim(),
           nearestRelativePhone: newDriverNearestRelativePhone.trim() || undefined,
-          licenseNumber: newDriverLicenseNumber.trim() || undefined,
+          licenseNumber: newDriverPrintProfile.driverLicenseNumber?.trim() || undefined,
           passportNumber: newDriverPassportNumber.trim() || undefined,
           printProfile: newDriverPrintProfile,
           companyName: newRecordCompanyName.trim() || undefined,
@@ -573,7 +573,6 @@ export function ContractsPage() {
       setNewDriverFirstName("");
       setNewDriverLastName("");
       setNewDriverPhone("");
-      setNewDriverLicenseNumber("");
       setNewDriverPassportNumber("");
       setNewDriverNearestRelativePhone("");
       setNewDriverWeeklyDayOff("");
@@ -748,6 +747,7 @@ export function ContractsPage() {
                   readOnly title="Номер назначается автоматически при сохранении"
                   placeholder="Номер договора"
                 /></label>
+                <ContractCreatorField/>
                 <label className="field-group"><span>Добавление водителя</span><select value={driverMode} onChange={(e) => setDriverMode(e.target.value as "existing" | "new")}>
                   <option value="existing">Выбрать водителя</option>
                   <option value="new">Создать нового водителя</option>
@@ -773,7 +773,6 @@ export function ContractsPage() {
                     <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
                     <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>setNewDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
                     <label className="field-group"><span>Телефон водителя *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
-                    <label className="field-group"><span>Водительское удостоверение (необязательно)</span><input value={newDriverLicenseNumber} onChange={(e) => setNewDriverLicenseNumber(e.target.value)} placeholder="Водительское удостоверение (необязательно)" /></label>
                     <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={newDriverPrintProfile} onChange={setNewDriverPrintProfile} required/>
                     <label className="field-group"><span>Телефон ближайшего родственника *</span><input required value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" /></label>
                     <label className="field-group"><span>Выходной водителя</span><select value={newDriverWeeklyDayOff} onChange={(e) => setNewDriverWeeklyDayOff(e.target.value)}>
