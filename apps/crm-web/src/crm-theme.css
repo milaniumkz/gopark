@@ -246,3 +246,13 @@
 .crm-theme .page :is(.metric-card[aria-pressed="true"], .metric-card--active, .metric-card--selected) {border-color: var(--crm-accent); background: #edf4ff; box-shadow: inset 0 -2px var(--crm-accent);}
 .crm-theme .page :is(.document-pages, .template-sidebar, .editor-toolbar) button[aria-pressed="true"] {background: #cfe1ff; border-color: var(--crm-accent); box-shadow: inset 0 -2px var(--crm-accent);}
 .crm-theme .page .contract-action-item--danger {color: #b42318;}
+
+.crm-theme .page .user-roles-list > .user-role-card {padding:0;gap:0;}
+.crm-theme .page .user-role-filter {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;min-height:44px;padding:12px;border:0;border-radius:8px;background:transparent;color:var(--crm-text);font:600 var(--crm-font-body)/1.4 var(--crm-font-family);text-align:left;cursor:pointer;}
+.crm-theme .page .user-role-filter:hover {background:#f0f5fd;}
+.crm-theme .page .user-role-card--selected {border-color:var(--crm-accent);}
+.crm-theme .page .user-role-filter[aria-pressed="true"] {background:#edf4ff;box-shadow:inset 0 -2px var(--crm-accent);}
+.crm-theme .page .user-role-card > :is(.toolbar,.table-link) {margin:0;padding:0 12px 12px;}
+.crm-theme .page .user-list-panel {scroll-margin-top:16px;}
+
+.crm-theme .page .user-list-panel:focus-visible {outline:2px solid var(--crm-accent);outline-offset:2px;}

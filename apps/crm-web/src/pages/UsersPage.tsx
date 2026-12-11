@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApiQuery } from "../hooks/useApiQuery";
 import { useApiMutation } from "../hooks/useApiMutation";
@@ -26,6 +26,17 @@ import type {
 } from "@gopark/contracts";
 
 export function UsersPage() {
+  const userListRef=useRef<HTMLElement>(null);
+  const [roleNavigationVersion,setRoleNavigationVersion]=useState(0);
+  function openRoleUsers(role:string){
+    setRoleFilter(role);setQuery("");setStatusFilter("all");setMfaFilter("all");setSelectedUserIds([]);
+    setRoleNavigationVersion(v=>v+1);
+  }
+  useEffect(()=>{
+    if(!roleNavigationVersion)return;
+    userListRef.current?.scrollIntoView({block:"start",behavior:"smooth"});
+    userListRef.current?.focus({preventScroll:true});
+  },[roleNavigationVersion]);
   const [companyFilter, setCompanyFilter] = useState("all");
   const [query, setQuery] = useState("");
   const [roleFilter, setRoleFilter] = useState("manager");
@@ -169,7 +180,7 @@ export function UsersPage() {
   const driverCountByManager = new Map<string, number>();
   const vehicleCountByManager = new Map<string, number>();
 
-  for (const item of users) {
+  for (const item of baseUsers) {
     const roleKey = item.customRoleKey || item.role;
     roleCounts.set(roleKey, (roleCounts.get(roleKey) ?? 0) + 1);
   }
@@ -724,18 +735,19 @@ export function UsersPage() {
             subtitle="Работают с водителями и статусами"
             tone="purple"
             icon={<WalletIcon width={18} height={18} />}
-            onClick={() => setRoleFilter("manager")}
+            onClick={() => openRoleUsers("manager")}
           />
         </div>
         <article className="panel user-roles-panel">
           <h3>Роли и рабочие зоны</h3>
+          <p className="panel-note">Нажмите на роль, чтобы открыть список её пользователей.</p>
           <div className="summary-list user-roles-list">
             {[...roleCounts.entries()].map(([role, count]) => (
-              <div key={role}>
-                <span>
-                  {getCustomRoleLabel(role) ?? getUserRoleLabel(role)}
-                </span>
-                <strong>{count}</strong>
+              <div key={role} className={`user-role-card${roleFilter===role?" user-role-card--selected":""}`}>
+                <button type="button" className="user-role-filter" aria-label={`Показать пользователей: ${getCustomRoleLabel(role) ?? getUserRoleLabel(role)}`} aria-pressed={roleFilter===role} onClick={()=>openRoleUsers(role)}>
+                  <span>{getCustomRoleLabel(role) ?? getUserRoleLabel(role)}</span>
+                  <strong>{count}</strong>
+                </button>
                 {roleActionMap[role]?.length ? (
                   <div className="toolbar">
                     {roleActionMap[role].map((action) => (
@@ -1006,7 +1018,7 @@ export function UsersPage() {
             </form>
           ) : null}
         </article>
-        <article className="panel">
+        <article className="panel user-list-panel" ref={userListRef} tabIndex={-1} aria-label="Список пользователей">
           {userActionMessage ? (
             <div className="panel-note">{userActionMessage}</div>
           ) : null}
