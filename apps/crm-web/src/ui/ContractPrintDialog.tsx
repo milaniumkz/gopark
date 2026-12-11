@@ -1,16 +1,16 @@
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { CONTRACT_PRINT_FIELDS, OPTIONAL_CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type OwnPrintProfile, type ContractPrintPreparation, type ContractPrintValues } from "@gopark/contracts";
+import { CONTRACT_PRINT_FIELDS, isOptionalContractPrintField, REPRESENTATIVE_PROFILE_FIELDS, type OwnPrintProfile, type ContractPrintPreparation, type ContractPrintValues } from "@gopark/contracts";
 import { fetchJson, fetchPdf, postJson } from "../lib/api";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { useAuth } from "./AuthContext";
 import { formatLicenseExperience } from "../lib/driver-license";
 import { getLocalDateOnly } from "../lib/utils";
 import "./directories.css";
-const drafts=new Map<string,{values:ContractPrintValues;expires:number}>();
-const optional=(key:string)=>OPTIONAL_CONTRACT_PRINT_FIELDS.includes(key as "driverRegisteredAddress");
+import { contractPrintDraftKey, saveContractPrintDraft, clearContractPrintDraft, contractPrintDraftChanges, immutablePrintFields } from "../lib/contract-print-draft";
+const optional=isOptionalContractPrintField;
 export function savePdfBlob(blob:Blob,name:string){const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),60_000);}
-const immutable=new Set(["contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
+const immutable=immutablePrintFields;
 const groups:[string,(keyof ContractPrintValues)[]][]=[
   ["Договор",["contractNumber","contractDate","signedDate","supplementNumber","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]],
   ["Представитель GoPark — создатель договора",["representativeName","representativeDocument","representativeIssuer","authorityNumber","authorityDate"]],
@@ -18,10 +18,12 @@ const groups:[string,(keyof ContractPrintValues)[]][]=[
   ["Данные автомобиля",["vehicleVin","vehicleYear","vehicleCategory","vehicleCountry","vehicleChassisBody","vehicleColor","vehiclePower","vehicleEngineType","vehicleUnladenMass","vehicleRegistrationDocument","vehicleRegistrationDate"]],
   ["Реквизиты компании",["sellerName","sellerInn","sellerRegistration","sellerOkpo","sellerAddress"]],
 ];
-export function ContractPrintDialog({contractId,onClose,canPrepare=true}:{contractId:string;onClose:()=>void;canPrepare?:boolean}){
+export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true}:{contractId:string;onClose:()=>void;onBackToContract?:()=>void;canPrepare?:boolean}){
   const {session}=useAuth();
-  const draftKey=`${session.requestUserRole}:${session.requestUserId}:${contractId}`;
-  function changeValues(next:ContractPrintValues){setValues(next);drafts.delete(draftKey);drafts.set(draftKey,{values:next,expires:Date.now()+60*60*1000});if(drafts.size>20)drafts.delete(drafts.keys().next().value!);}
+  const navigate=useNavigate();
+  const draftKey=contractPrintDraftKey(session.requestUserRole,session.requestUserId,contractId);
+  function changeValues(next:ContractPrintValues){setValues(next);if(prepared)saveContractPrintDraft(draftKey,prepared.values,next);}
+  function backToContract(){if(onBackToContract){onBackToContract();return;}onClose();navigate(`/contracts/${contractId}?edit=1`);}
   const[prepared,setPrepared]=useState<ContractPrintPreparation|null>(null),[values,setValues]=useState<ContractPrintValues|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(true),[url,setUrl]=useState(""),[blob,setBlob]=useState<Blob|null>(null),[editing,setEditing]=useState(false),[previewReady,setPreviewReady]=useState(false);
   const formRef=useRef<HTMLDivElement>(null),dialogRef=useRef<HTMLDivElement>(null),frameRef=useRef<HTMLIFrameElement>(null),saving=useRef(false);
   const ready=(v:ContractPrintValues)=>Object.entries(v).every(([key,x])=>optional(key)||typeof x==="string"&&!!x.trim());
@@ -30,11 +32,10 @@ export function ContractPrintDialog({contractId,onClose,canPrepare=true}:{contra
     setBusy(true);setError("");setPrepared(null);setValues(null);setBlob(null);setUrl("");setEditing(false);setPreviewReady(false);
     void(async()=>{try{
       const data=await fetchJson<ContractPrintPreparation>(`contracts/${contractId}/print-data`);if(cancelled)return;
-      const draft=drafts.get(draftKey);
-      const canRestore=canPrepare&&draft&&draft.expires>Date.now()&&[...immutable].every(key=>draft.values[key as keyof ContractPrintValues]===data.values[key as keyof ContractPrintValues]);
-      setPrepared(data);setValues(canRestore?{...data.values,...Object.fromEntries(Object.entries(draft.values).filter(([key])=>!immutable.has(key)))}:data.values);
+      const changes=canPrepare?contractPrintDraftChanges(draftKey,data.values):{};
+      const canRestore=Object.keys(changes).length>0;
+      setPrepared(data);setValues({...data.values,...changes});
       if(canRestore){setEditing(true);return;}
-      if(draft)drafts.delete(draftKey);
       if(data.saved || ready(data.values)&&canPrepare){
         const result=await fetchPdf(data.saved?`contracts/${contractId}/documents.pdf`:`contracts/${contractId}/print`,data.saved?undefined:data.values);
         if(!cancelled){setBlob(result);setEditing(false);}
@@ -51,7 +52,7 @@ export function ContractPrintDialog({contractId,onClose,canPrepare=true}:{contra
   async function submit(){
     if(!values||saving.current||!canPrepare)return;
     if(!validateFormFields(formRef.current)){setError("Заполните выделенные поля. Эти данные попадут в документы.");return;}
-    saving.current=true;setBusy(true);setError("");try{const result=await fetchPdf(`contracts/${contractId}/print`,values);setBlob(result);setEditing(false);drafts.delete(draftKey);}catch(e){setError(e instanceof Error?e.message:"Не удалось подготовить PDF");}finally{saving.current=false;setBusy(false);}
+    saving.current=true;setBusy(true);setError("");try{const result=await fetchPdf(`contracts/${contractId}/print`,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){setError(e instanceof Error?e.message:"Не удалось подготовить PDF");}finally{saving.current=false;setBusy(false);}
   }
   async function savePersonal(){if(!values||busy||!prepared?.canSaveProfile)return;setBusy(true);setError("");try{await postJson<OwnPrintProfile,Record<string,string>>("contract-print-profiles/me",Object.fromEntries(REPRESENTATIVE_PROFILE_FIELDS.map(k=>[k,values[k]])));setNotice("Реквизиты представителя сохранены в вашем аккаунте.");}catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить реквизиты");}finally{setBusy(false);}}
   function print(){try{const win=frameRef.current?.contentWindow;if(!win)throw Error();win.focus();win.print();}catch{setError("Откройте PDF отдельной вкладкой и нажмите значок принтера в просмотрщике.");}}
@@ -68,7 +69,7 @@ export function ContractPrintDialog({contractId,onClose,canPrepare=true}:{contra
     {!editing&&prepared?.documentTitles?<details className="print-packet-contents"><summary>Состав пакета: {prepared.documentCount} документов</summary><ol>{prepared.documentTitles.map(title=><li key={title}>{title}</li>)}</ol></details>:null}
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}
   </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
-    {canPrepare ? editing ? <button type="button" onClick={onClose}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>{setEditing(true);setError("");}}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
+    {canPrepare ? editing ? <button type="button" disabled={busy} onClick={backToContract}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>{setEditing(true);setError("");}}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
     {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-contract-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
     {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>Отправить на печать</button>:null}
     {editing&&canPrepare?<button disabled={busy||!values?.representativeName} onClick={()=>void submit()}>Сохранить и предпросмотр</button>:null}

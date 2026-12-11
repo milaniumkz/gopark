@@ -17,7 +17,7 @@ test("print profile reuse, immutable creator/snapshot and template versioning in
     assert.equal(await p.contractDocumentTemplates.findUnique({where:{id:"default"}}),null);
     await p.user.createMany({data:[{id:ids.creator,firstName:"Создатель",lastName:"Тестов",middleName:"Сотрудникович",phone:`creator-${suffix}`,role:"owner",passwordHash:"test-only-not-login",status:"active"},{id:ids.viewer,firstName:"Другой",lastName:"Просмотр",phone:`viewer-${suffix}`,role:"owner",passwordHash:"test-only-not-login",status:"active"}]});
     const driverService=new DriversService({write:async()=>undefined} as unknown as AuditLogService);
-    const newDriver=await driverService.create({firstName:"Водитель",lastName:"Тестов",phone:`50${Date.now().toString().slice(-7)}`,passportNumber:"IDN FIXTURE",printProfile:{driverLicenseNumber:"TEST-LICENSE-123",driverLicenseIssuedDate:"2020-02-10",driverInn:"00000000000000",driverIssuer:"МКК FIXTURE",driverBirthDate:"1990-01-02",driverPassportIssuedDate:"2020-01-02",driverRegisteredAddress:"",driverActualAddress:"Адрес теста"}});
+    const newDriver=await driverService.create({firstName:"Водитель",lastName:"Тестов",phone:`50${Date.now().toString().slice(-7)}`,passportNumber:"IDN FIXTURE",printProfile:{driverLicenseNumber:"TEST-LICENSE-123",driverLicenseIssuedDate:"2020-02-10",driverInn:"00000000000000",driverIssuer:"МКК FIXTURE",driverBirthDate:"1990-01-02",driverPassportIssuedDate:"2020-01-02",driverRegisteredAddress:"",driverActualAddress:""}});
     ids.driver=newDriver.id;driverUserId=(await p.driver.findUniqueOrThrow({where:{id:ids.driver}})).userId;
     assert.equal(newDriver.licenseNumber,"TEST-LICENSE-123");
     assert.equal(newDriver.printProfile?.driverLicenseIssuedDate,"2020-02-10");
@@ -33,12 +33,12 @@ test("print profile reuse, immutable creator/snapshot and template versioning in
     await assert.rejects(()=>printing.saveAndRender(ids.first,{...prepared.values,driverInn:""},actor),/Заполните/);
     await assert.rejects(()=>printing.saveAndRender(ids.first,{...prepared.values,driverLicenseIssuedDate:""},actor),/дату выдачи/);
     assert.equal((await p.contract.findUniqueOrThrow({where:{id:ids.first}})).printDetails,null);
-    const values={...prepared.values,...fixturePrintValues(),driverRegisteredAddress:"",contractNumber:prepared.values.contractNumber};
+    const values={...prepared.values,...fixturePrintValues(),driverRegisteredAddress:"",driverActualAddress:"",contractNumber:prepared.values.contractNumber};
     const forged={...values,representativeName:"Подставленный посторонний"};
     const pdf=await printing.saveAndRender(ids.first,forged,actor);assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
     const first=(await p.contract.findUniqueOrThrow({where:{id:ids.first}})).printDetails as any;
     assert.equal(first.values.representativeName,"Тестов Создатель Сотрудникович");assert.equal(first.values.contractNumber,prepared.values.contractNumber);
-    const second=await printing.prepare(ids.second,actor);assert.equal(second.values.representativeDocument,values.representativeDocument);assert.equal(second.values.driverInn,values.driverInn);assert.equal(second.values.driverIssuer,values.driverIssuer);assert.equal(second.values.driverRegisteredAddress,"");assert.equal(second.values.driverLicenseIssuedDate,values.driverLicenseIssuedDate);assert.equal(second.values.driverLicenseNumber,values.driverLicenseNumber);
+    const second=await printing.prepare(ids.second,actor);assert.equal(second.values.representativeDocument,values.representativeDocument);assert.equal(second.values.driverInn,values.driverInn);assert.equal(second.values.driverIssuer,values.driverIssuer);assert.equal(second.values.driverRegisteredAddress,"");assert.equal(second.values.driverActualAddress,"");assert.equal(second.values.driverLicenseIssuedDate,values.driverLicenseIssuedDate);assert.equal(second.values.driverLicenseNumber,values.driverLicenseNumber);
     const reopened=await printing.prepare(ids.first,actor);
     assert.equal(reopened.values.sellerName,values.sellerName);assert.equal(reopened.values.driverPhone,values.driverPhone);assert.equal(reopened.saved,true);
     await driverService.update(ids.driver,{printProfile:{driverLicenseNumber:values.driverLicenseNumber,driverLicenseIssuedDate:"2021-03-11"}});

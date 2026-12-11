@@ -10,7 +10,8 @@ export const CONTRACT_PRINT_FIELDS = {
   principalAmount: "Стоимость автомобиля", principalAmountWords: "Стоимость прописью", dailyPayment: "Ежедневный платёж", dailyPaymentWords: "Платёж прописью", contractTerm: "Срок договора",
   vehicleMakeModel: "Марка и модель автомобиля", vehiclePlate: "Госномер автомобиля", reimbursement: "Возмещение страховки и GPS",
 } as const;
-export const OPTIONAL_CONTRACT_PRINT_FIELDS = ["driverRegisteredAddress"] as const;
+export const OPTIONAL_CONTRACT_PRINT_FIELDS = ["driverRegisteredAddress", "driverActualAddress"] as const;
+export function isOptionalContractPrintField(key: string): boolean { return (OPTIONAL_CONTRACT_PRINT_FIELDS as readonly string[]).includes(key); }
 export type ContractPrintField = keyof typeof CONTRACT_PRINT_FIELDS;
 export type ContractPrintValues = Record<ContractPrintField, string>;
 export const REPRESENTATIVE_PROFILE_FIELDS = ["representativeDocument","representativeIssuer","authorityNumber","authorityDate"] as const;
