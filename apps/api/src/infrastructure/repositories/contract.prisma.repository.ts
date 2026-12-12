@@ -1,3 +1,4 @@
+import {previousContractAmount,assertPreviousContractAmount} from "../../common/contracts/previous-contract-amount.js";
 import type { CreateContractRecord } from "../../common/repositories/contract.repository.js";
 import { openPrincipalAmount as getOpenObligationAmount } from "../../common/contracts/principal-debt.js";
 import { BadRequestException } from "@nestjs/common";
@@ -203,6 +204,8 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: true,
           status: true,
           contractNumber: true,
+          principalAmount: true,
+          createdAt: true,
           financedAmount: true,
           installmentAmount: true,
           monthlyInsuranceAmount: true,
@@ -285,6 +288,8 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: contract.carId,
           status: contract.status,
           contractNumber: contract.contractNumber,
+          principalAmount: decimalToNumber(contract.principalAmount),
+          createdAt: contract.createdAt.toISOString(),
           financedAmount: decimalToNumber(contract.financedAmount),
         installmentAmount: decimalToNumber(contract.installmentAmount),
         monthlyInsuranceAmount: decimalToNumber(contract.monthlyInsuranceAmount ?? 0) || null,
@@ -481,20 +486,11 @@ export class ContractPrismaRepository implements ContractRepository {
     return contract ? this.getById(contract.id) : null;
   }
 
-  async getMaxIssuedAmountByCar(carId: string): Promise<number> {
-    const prisma = this.prisma.client;
-    if (prisma) {
-      const aggregate = await prisma.contract.aggregate({
-        where: { carId },
-        _max: { financedAmount: true },
-      });
-
-      return decimalToNumber(aggregate._max.financedAmount);
-    }
-
-    return seedContracts
-      .filter((item) => item.carId === carId)
-      .reduce((max, item) => Math.max(max, item.financedAmount), 0);
+  async getPreviousIssuedAmountByCar(carId: string, beforeContractId?: string): Promise<number|null> {
+    if(this.prisma.client)return previousContractAmount(this.prisma.client,carId,beforeContractId);
+    const index=beforeContractId?seedContracts.findIndex(c=>c.id===beforeContractId):seedContracts.length;
+    const previous=seedContracts.slice(0,index).filter(c=>c.carId===carId).at(-1);
+    return previous?(seedContractDetails.find(c=>c.id===previous.id)?.principalAmount??previous.financedAmount):null;
   }
 
   async getNextNumber(): Promise<string> {
@@ -547,6 +543,7 @@ export class ContractPrismaRepository implements ContractRepository {
       const contract = await prisma.$transaction(async (tx: any) => {
         // Serialize allocation until commit so concurrent saves cannot share a number.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(2036548157)`;
+        assertPreviousContractAmount(input.principalAmount,await previousContractAmount(tx,input.carId));
         const existingNumbers = await tx.contract.findMany({ select: { contractNumber: true } });
         const contractNumber = nextContractNumber(existingNumbers.map((item: { contractNumber: string }) => item.contractNumber));
         const previousDriverAssignments = await tx.carAssignment.findMany({
@@ -566,6 +563,7 @@ export class ContractPrismaRepository implements ContractRepository {
           data: {
             driverId: input.driverId,
             carId: input.carId,
+            createdAt: new Date(),
             createdByUserId: input.createdByUserId ?? null,
             createdByName: input.createdByName ?? null,
             status: "active",
@@ -585,7 +583,7 @@ export class ContractPrismaRepository implements ContractRepository {
 
         await tx.contract.updateMany({
           where: {
-            driverId: input.driverId,
+            OR: [{driverId: input.driverId},{carId: input.carId}],
             status: "active",
             id: { not: createdContract.id },
           },
@@ -822,6 +820,7 @@ export class ContractPrismaRepository implements ContractRepository {
       await prisma.$transaction(async (tx: any) => {
         // Serialize contract edits; refuse to replace paid or deferred schedule rows.
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(2036548157)`;
+        if(input.principalAmount!==undefined)assertPreviousContractAmount(input.principalAmount,await previousContractAmount(tx,current.carId,contractId));
         if (scheduleChanged) await tx.$queryRaw`SELECT id FROM obligations WHERE contract_id = ${contractId}::uuid FOR UPDATE`;
         if (scheduleChanged && await tx.obligation.findFirst({ where: { contractId, OR: [{ paidAmount: { gt: 0 } }, { deferredUntil: { not: null } }, { deferredByStatusRequestId: { not: null } }] } })) {
           throw new BadRequestException("Нельзя перестроить график договора после оплат или подтверждённых переносов.");

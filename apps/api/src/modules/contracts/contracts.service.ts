@@ -1,3 +1,4 @@
+import {assertPreviousContractAmount} from "../../common/contracts/previous-contract-amount.js";
 import { normalizeDriverPrintProfile, assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
 import type { ContractDetail, ContractListItem } from "@gopark/contracts";
@@ -101,6 +102,7 @@ export class ContractsService {
       return null;
     }
 
+    if(input.principalAmount!==undefined)await this.assertCarAmountLimit(current.carId,input.principalAmount,contractId);
     const nextStartDate = input.startDate ?? current.startDate ?? "";
     const nextEndDate = input.endDate ?? current.endDate ?? current.startDate ?? "";
     assertReasonableContractDate(nextStartDate, "Дата начала договора");
@@ -182,14 +184,8 @@ export class ContractsService {
     return updated;
   }
 
-  private async assertCarAmountLimit(carId: string, principalAmount: number): Promise<void> {
-    const maxIssuedAmount = await this.repository.getMaxIssuedAmountByCar(carId);
-
-    if (maxIssuedAmount > 0 && principalAmount > maxIssuedAmount) {
-      throw new BadRequestException(
-        `Сумма по этому авто не может быть выше предыдущей выдачи: максимум ${maxIssuedAmount}.`,
-      );
-    }
+  private async assertCarAmountLimit(carId: string, principalAmount: number, beforeContractId?: string): Promise<void> {
+    assertPreviousContractAmount(principalAmount,await this.repository.getPreviousIssuedAmountByCar(carId,beforeContractId));
   }
 
   private async resolveInstallmentDay(installmentDay?: number): Promise<number> {

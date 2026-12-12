@@ -256,3 +256,20 @@
 .crm-theme .page .user-list-panel {scroll-margin-top:16px;}
 
 .crm-theme .page .user-list-panel:focus-visible {outline:2px solid var(--crm-accent);outline-offset:2px;}
+
+/* Vehicle records must remain readable at narrow card widths. */
+.crm-theme .vehicle-detail-page .summary-list span,
+.crm-theme .vehicle-detail-page .summary-list strong,
+.crm-theme .vehicle-detail-page .summary-list p,
+.crm-theme .vehicle-history-inline__card span,
+.crm-theme .vehicle-history-inline__card strong {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.crm-theme .vehicle-detail-page .vehicle-tab-panel--history { grid-column: 1 / -1; }
+.crm-theme .vehicle-detail-page .vehicle-tab-panel--history .summary-list > div { grid-template-columns: minmax(0,1fr); align-items:start; }
+.crm-theme .vehicle-detail-page .vehicle-tab-panel--history .summary-list strong { text-align:left; }
+.crm-theme .vehicle-detail-page .summary-list span { flex-shrink:1; }

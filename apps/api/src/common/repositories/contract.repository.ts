@@ -10,7 +10,7 @@ export interface ContractRepository {
   getNumbersByIds?(ids: string[]): Promise<Record<string, string>>;
   getById(contractId: string): Promise<ContractDetail | null>;
   getActiveByDriver(driverId: string): Promise<ContractDetail | null>;
-  getMaxIssuedAmountByCar(carId: string): Promise<number>;
+  getPreviousIssuedAmountByCar(carId: string, beforeContractId?: string): Promise<number | null>;
   getNextNumber(): Promise<string>;
   create(input: CreateContractRecord): Promise<ContractListItem>;
   update(contractId: string, input: UpdateContractDto): Promise<ContractDetail | null>;
