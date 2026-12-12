@@ -1,3 +1,4 @@
+import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
 import { ContractCreatorField } from "../ui/ContractCreatorField";
@@ -263,7 +264,7 @@ export function DashboardPage() {
   const [quickDriverPrintProfile, setQuickDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
-  const intakeRestore=useRef<{contractId:string;restore:()=>void}|null>(null);
+  const intakeRestore=useRef<{contractId:string;restore:(values?:ContractPrintValues)=>void}|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
@@ -875,7 +876,7 @@ export function DashboardPage() {
         createContract: input => postJson<ContractListItem, typeof input>("contracts", input),
       });
 
-      intakeRestore.current={contractId:contract.id,restore:()=>{
+      intakeRestore.current={contractId:contract.id,restore:(printValues)=>{
           setEditingIntake({contractId:contract.id,driverId:driver.id,carId:car.id,contractNumber:contract.contractNumber});
           setQuickDriverPrintProfile(quickDriverPrintProfile);
           setQuickDriverMiddleName(quickDriverMiddleName);
@@ -906,6 +907,11 @@ export function DashboardPage() {
           setQuickCascoStartDate(quickCascoStartDate);
           setQuickStartDate(quickStartDate);
           setQuickEndDate(quickEndDate);
+          if(printValues){
+            setQuickDriverPrintProfile(Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]])));
+            setQuickDriverPhone(printValues.driverPhone);setQuickDriverPassportNumber(printValues.driverPassport);setQuickDriverNearestRelativePhone(printValues.relativeContact);
+            setQuickCarPrintProfile(Object.fromEntries(VEHICLE_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]])));setQuickProductionYear(printValues.vehicleYear);
+          }
           setIsQuickCreateOpen(true);setQuickCreateMessage("Редактирование заполненного договора. Сохранение обновит этот договор.");
       }};
       setIsQuickCreateOpen(false);
@@ -1229,7 +1235,7 @@ export function DashboardPage() {
   return (
     <section className="page-stack dashboard-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?()=>{setPrintContractId(null);intakeRestore.current?.restore();}:undefined} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -1351,7 +1357,7 @@ export function DashboardPage() {
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <label className="field-group"><span>Год выпуска</span><input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
-                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile}/>
+                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile} preserveInitial={!!editingIntake}/>
 
                 <label className="field-group"><span>Пробег</span><input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                 <label className="field-group"><span>Компания</span><select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>
