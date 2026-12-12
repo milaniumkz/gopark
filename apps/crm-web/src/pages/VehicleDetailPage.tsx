@@ -1,3 +1,5 @@
+import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
+import type {VehiclePrintProfile} from "@gopark/contracts";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { hasCrmAccess, hasCrmCapability } from "../lib/crm-access";
@@ -39,6 +41,7 @@ export function VehicleDetailPage() {
   const [editMake, setEditMake] = useState("");
   const [editModel, setEditModel] = useState("");
   const [editCompanyName, setEditCompanyName] = useState("");
+  const [editCarPrintProfile,setEditCarPrintProfile]=useState<VehiclePrintProfile>({});
   const [editProductionYear, setEditProductionYear] = useState("");
   const [editMileage, setEditMileage] = useState("");
   const [editColor, setEditColor] = useState("");
@@ -98,6 +101,7 @@ export function VehicleDetailPage() {
     setEditModel(api.data?.model ?? "");
     setEditCompanyName(api.data?.companyName ?? "");
     setEditProductionYear(api.data?.productionYear?.toString() ?? "");
+    setEditCarPrintProfile(api.data?.printProfile??{});
     setEditMileage(api.data?.mileage?.toString() ?? "");
     setEditColor(api.data?.color ?? "");
     setEditStatus(api.data?.status ?? "free");
@@ -164,6 +168,7 @@ export function VehicleDetailPage() {
         make: editMake.trim(),
         model: editModel.trim(),
         companyName: editCompanyName.trim() || null,
+        printProfile: editCarPrintProfile,
         productionYear: editProductionYear.trim() ? Number(editProductionYear) : null,
         mileage: editMileage.trim() ? Number(editMileage) : null,
         color: editColor.trim(),
@@ -378,6 +383,8 @@ export function VehicleDetailPage() {
                     ))}
                   </select>
                   <input value={editProductionYear} onChange={(event) => setEditProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" />
+                  <VehicleTechnicalFields make={editMake} model={editModel} year={editProductionYear} value={editCarPrintProfile} onChange={setEditCarPrintProfile} autoFill={false}/>
+
                   <input value={editMileage} onChange={(event) => setEditMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" />
                   <input value={editColor} onChange={(event) => setEditColor(event.target.value)} placeholder="Цвет" />
                   <select value={editStatus} onChange={(event) => setEditStatus(event.target.value)}>

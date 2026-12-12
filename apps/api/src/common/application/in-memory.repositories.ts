@@ -1,3 +1,4 @@
+import {normalizeVehiclePrintProfile} from "../contracts/vehicle-print-profile.js";
 import { buildInstallmentSchedule } from "../contracts/installment-schedule.js";
 import { IncidentPrismaRepository } from "../../infrastructure/repositories/incident.prisma.repository.js";
 import type { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
@@ -463,6 +464,7 @@ export class InMemoryCarRepository implements CarRepository {
       make: input.make,
       model: input.model,
       companyName: input.companyName?.trim() || null,
+      printProfile:normalizeVehiclePrintProfile(input.printProfile),
       productionYear: input.productionYear ?? null,
       mileage: input.mileage ?? null,
       color: input.color?.trim() || null,
@@ -493,6 +495,7 @@ export class InMemoryCarRepository implements CarRepository {
     if (input.companyName !== undefined) {
       car.companyName = input.companyName?.trim() || null;
     }
+    if(input.printProfile!==undefined)car.printProfile={...car.printProfile,...normalizeVehiclePrintProfile(input.printProfile)};
     car.productionYear = input.productionYear ?? car.productionYear ?? null;
     car.mileage = input.mileage ?? car.mileage ?? null;
     car.color = input.color?.trim() || null;

@@ -1,9 +1,11 @@
+import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
+import type {VehiclePrintProfile} from "@gopark/contracts";
 import { ContractCreatorField } from "../ui/ContractCreatorField";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { saveContractIntake } from "../lib/contract-intake";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
-import { validateFormFields, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
+import { validateFormFields, formValidationSummary, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { DateRangePicker } from "../ui/DateRangePicker";
 import { Link } from "react-router-dom";
@@ -260,6 +262,8 @@ export function DashboardPage() {
   const [quickDriverMiddleName, setQuickDriverMiddleName] = useState("");
   const [quickDriverPrintProfile, setQuickDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
+  const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
+  const intakeRestore=useRef<{contractId:string;restore:()=>void}|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
@@ -311,10 +315,11 @@ export function DashboardPage() {
   const [quickModel, setQuickModel] = useState("");
   const quickModelOptions = getModelOptions(quickMake);
   const [quickCompanyName, setQuickCompanyName] = useState("");
+  const [quickCarPrintProfile,setQuickCarPrintProfile]=useState<VehiclePrintProfile>({});
   const [quickProductionYear, setQuickProductionYear] = useState("");
   const [quickMileage, setQuickMileage] = useState("");
   const nextContractNumber = useApiQuery<{ contractNumber: string }>("contracts/next-number");
-  const quickContractNumber = nextContractNumber.data?.contractNumber ?? "";
+  const quickContractNumber = editingIntake?.contractNumber ?? nextContractNumber.data?.contractNumber ?? "";
   const [quickPrincipalAmount, setQuickPrincipalAmount] = useState("1000000");
   const [quickDailyPayment, setQuickDailyPayment] = useState("2300");
   const [quickInsuranceAmount, setQuickInsuranceAmount] = useState("");
@@ -791,7 +796,7 @@ export function DashboardPage() {
     }
 
     if (!validateFormFields(quickFormRef.current)) {
-      setQuickCreateMessage("Заполните выделенные обязательные поля.");
+      setQuickCreateMessage(formValidationSummary(quickFormRef.current));
       return;
     }
     if (!quickDriverFirstName || !quickDriverLastName || !quickDriverPhone) {
@@ -815,6 +820,7 @@ export function DashboardPage() {
     setQuickCreateMessage(null);
     try {
       const { driver, car, contract, reusedDriver } = await saveContractIntake({
+        editing: editingIntake??undefined,
         driver: {
           firstName: quickDriverFirstName,
           middleName: quickDriverMiddleName,
@@ -834,6 +840,7 @@ export function DashboardPage() {
         make: quickMake,
         model: quickModel,
         companyName: quickCompanyName || undefined,
+        printProfile: quickCarPrintProfile,
         productionYear: quickProductionYear ? Number(quickProductionYear) : undefined,
         mileage: toOptionalNumber(quickMileage),
         },
@@ -860,11 +867,47 @@ export function DashboardPage() {
         drivers: () => fetchJson<DriverListItem[]>("drivers"),
         cars: () => fetchJson<VehicleListItem[]>("cars"),
         contracts: () => fetchJson<ContractListItem[]>("contracts"),
+        updateDriver:(id,input)=>patchJson<DriverListItem,typeof input>(`drivers/${id}`,input),
+        updateCar:(id,input)=>patchJson<VehicleListItem,typeof input>(`cars/${id}`,input),
+        updateContract:(id,input)=>patchJson<ContractListItem,typeof input>(`contracts/${id}`,input),
         createDriver: input => postJson<DriverListItem, typeof input>("drivers", input),
         createCar: input => postJson<VehicleListItem, typeof input>("cars", input),
         createContract: input => postJson<ContractListItem, typeof input>("contracts", input),
       });
 
+      intakeRestore.current={contractId:contract.id,restore:()=>{
+          setEditingIntake({contractId:contract.id,driverId:driver.id,carId:car.id,contractNumber:contract.contractNumber});
+          setQuickDriverPrintProfile(quickDriverPrintProfile);
+          setQuickDriverMiddleName(quickDriverMiddleName);
+          setQuickDriverFirstName(quickDriverFirstName);
+          setQuickDriverLastName(quickDriverLastName);
+          setQuickDriverPhone(quickDriverPhone);
+          setQuickDriverNearestRelativePhone(quickDriverNearestRelativePhone);
+          setQuickDriverPassportNumber(quickDriverPassportNumber);
+          setQuickDriverWeeklyDayOff(quickDriverWeeklyDayOff);
+          setQuickManagerId(quickManagerId);
+          setQuickVin(quickVin);
+          setQuickPlateNumber(quickPlateNumber);
+          setQuickMake(quickMake);
+          setQuickModel(quickModel);
+          setQuickProductionYear(quickProductionYear);
+          setQuickCarPrintProfile(quickCarPrintProfile);
+          setQuickMileage(quickMileage);
+          setQuickCompanyName(quickCompanyName);
+          setQuickPrincipalAmount(quickPrincipalAmount);
+          setQuickDailyPayment(quickDailyPayment);
+          setQuickInsuranceAmount(quickInsuranceAmount);
+          setQuickGpsAmount(quickGpsAmount);
+          setQuickInsuranceMode(quickInsuranceMode);
+          setQuickGpsMode(quickGpsMode);
+          setQuickHasOsago(quickHasOsago);
+          setQuickOsagoStartDate(quickOsagoStartDate);
+          setQuickHasCasco(quickHasCasco);
+          setQuickCascoStartDate(quickCascoStartDate);
+          setQuickStartDate(quickStartDate);
+          setQuickEndDate(quickEndDate);
+          setIsQuickCreateOpen(true);setQuickCreateMessage("Редактирование заполненного договора. Сохранение обновит этот договор.");
+      }};
       setIsQuickCreateOpen(false);
       setCreatedContractResult(contract);
       setPrintContractId(contract.id);
@@ -891,6 +934,7 @@ export function DashboardPage() {
       setQuickMake("");
       setQuickModel("");
       setQuickProductionYear("");
+    setQuickCarPrintProfile({});
       setQuickMileage("");
       setQuickCompanyName(defaultContractCompany);
       void nextContractNumber.refetch({ silent: true }).catch(() => undefined);
@@ -906,6 +950,7 @@ export function DashboardPage() {
       setQuickCascoStartDate("");
       setQuickStartDate(getLocalDateOnly());
       setQuickEndDate("");
+      setEditingIntake(null);
     } catch (quickCreateError) {
       setQuickCreateMessage(quickCreateError instanceof Error ? quickCreateError.message : "Не удалось создать водителя, авто и договор.");
     } finally {
@@ -1184,7 +1229,7 @@ export function DashboardPage() {
   return (
     <section className="page-stack dashboard-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?()=>{setPrintContractId(null);intakeRestore.current?.restore();}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -1306,6 +1351,8 @@ export function DashboardPage() {
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <label className="field-group"><span>Год выпуска</span><input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
+                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile}/>
+
                 <label className="field-group"><span>Пробег</span><input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                 <label className="field-group"><span>Компания</span><select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>
                   <option value="">Компания не выбрана</option>
@@ -1353,7 +1400,7 @@ export function DashboardPage() {
               </p>
               <div className="toolbar">
                 <button type="button" disabled={quickCreateLoading || !canUseQuickCreate} onClick={() => void handleQuickCreateDriverCarContract()}>
-                  {quickCreateLoading ? "Сохраняем..." : "Создать водителя, авто и договор"}
+                  {quickCreateLoading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Создать водителя, авто и договор"}
                 </button>
               </div>
               {quickCreateMessage ? <p className="panel-note">{quickCreateMessage}</p> : null}

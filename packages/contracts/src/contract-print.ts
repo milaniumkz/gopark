@@ -20,7 +20,14 @@ export type ContractPrintEditableFields = Omit<ContractPrintValues, "contractNum
 export type PrintNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: {type:string}[]; content?: PrintNode[] };
 export type ContractPrintTemplate = { id: "purchase" | "handover" | "supplement" | "obligations" | "service"; title: string; pages: PrintNode[] };
 export type ContractPrintTemplateSet = { revision: string; documents: ContractPrintTemplate[] };
+export function requiredContractPrintFields(templates:ContractPrintTemplateSet):ContractPrintField[]{
+ const keys=new Set<ContractPrintField>(["driverLicenseNumber","driverLicenseIssuedDate"]);
+ const collect=(node:PrintNode)=>{if(node.type==="printField"&&typeof node.attrs?.key==="string"&&node.attrs.key in CONTRACT_PRINT_FIELDS&&!isOptionalContractPrintField(node.attrs.key))keys.add(node.attrs.key as ContractPrintField);for(const child of node.content??[])collect(child);};
+ for(const doc of templates.documents)for(const page of doc.pages)collect(page);
+ return [...keys];
+}
 export type ContractPrintPreparation = {
+  requiredFields?: ContractPrintField[];
   values: ContractPrintValues;
   canSaveProfile: boolean;
   saved: boolean;

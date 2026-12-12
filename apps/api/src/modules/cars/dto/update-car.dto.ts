@@ -1,4 +1,5 @@
 export class UpdateCarDto {
+  printProfile?: import("@gopark/contracts").VehiclePrintProfile;
   plateNumber?: string;
   vin?: string;
   make?: string;

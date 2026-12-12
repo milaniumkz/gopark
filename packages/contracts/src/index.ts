@@ -12,3 +12,5 @@ export * from "./vehicle-catalog.js";
 export * from "./contract-print.js";
 export * from "./contract-print-defaults.js";
 export * from "./contract-print-format.js";
+
+export * from "./vehicle-print-profile.js";

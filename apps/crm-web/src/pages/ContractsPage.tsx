@@ -1,9 +1,11 @@
+import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
+import type {VehiclePrintProfile} from "@gopark/contracts";
 import { ContractCreatorField } from "../ui/ContractCreatorField";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { SearchableSelect } from "../ui/SearchableSelect";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
-import { validateFormFields, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
+import { validateFormFields, formValidationSummary, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useSearchParams } from "react-router-dom";
@@ -137,6 +139,8 @@ export function ContractsPage() {
   const [existingDriverPrintProfile, setExistingDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [newDriverPrintProfile, setNewDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
+  const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
+  const intakeRestore=useRef<{contractId:string;restore:()=>void}|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -159,12 +163,13 @@ export function ContractsPage() {
   const [newCarPlateNumber, setNewCarPlateNumber] = useState("");
   const [newCarMake, setNewCarMake] = useState("");
   const [newCarModel, setNewCarModel] = useState("");
+  const [newCarPrintProfile,setNewCarPrintProfile]=useState<VehiclePrintProfile>({});
   const [newCarProductionYear, setNewCarProductionYear] = useState("");
   const [newCarMileage, setNewCarMileage] = useState("");
   const [newCarColor, setNewCarColor] = useState("");
   const [newRecordCompanyName, setNewRecordCompanyName] = useState("");
   const nextContractNumber = useApiQuery<{ contractNumber: string }>("contracts/next-number");
-  const contractNumber = nextContractNumber.data?.contractNumber ?? "";
+  const contractNumber = editingIntake?.contractNumber ?? nextContractNumber.data?.contractNumber ?? "";
   const [principalAmount, setPrincipalAmount] = useState("1000000");
   const [installmentAmount, setInstallmentAmount] = useState("2300");
   const [monthlyInsuranceAmount, setMonthlyInsuranceAmount] = useState("");
@@ -216,6 +221,7 @@ export function ContractsPage() {
       make: string;
       model: string;
       companyName?: string;
+      printProfile?: VehiclePrintProfile;
       productionYear?: number;
       mileage?: number;
       color?: string;
@@ -340,8 +346,8 @@ export function ContractsPage() {
   }, [isCreatePanelOpen, defaultContractCompany]);
 
   useEffect(() => {
-    if (isCreatePanelOpen) setStartDate(getLocalDateOnly());
-  }, [isCreatePanelOpen]);
+    if (isCreatePanelOpen && !editingIntake) setStartDate(getLocalDateOnly());
+  }, [isCreatePanelOpen,editingIntake]);
 
   useEffect(() => {
     const principal = Number(principalAmount);
@@ -436,10 +442,17 @@ export function ContractsPage() {
     );
   }
 
-  async function handleCreateContract(): Promise<void> {
+  const intakeSaving=useRef(false);
+  const [intakeSaveLoading,setIntakeSaveLoading]=useState(false);
+  async function handleCreateContract():Promise<void>{
+    if(intakeSaving.current)return;
+    intakeSaving.current=true;setIntakeSaveLoading(true);
+    try{await persistContractIntake();}catch(error){setFormMessage(error instanceof Error?error.message:"Не удалось сохранить договор.");}finally{intakeSaving.current=false;setIntakeSaveLoading(false);}
+  }
+  async function persistContractIntake(): Promise<void> {
 
     if (!validateFormFields(quickFormRef.current)) {
-      setFormMessage("Заполните выделенные обязательные поля.");
+      setFormMessage(formValidationSummary(quickFormRef.current));
       return;
     }
     if (driverMode === "existing" && !driverId) {
@@ -488,7 +501,7 @@ export function ContractsPage() {
     setFormMessage(null);
 
     const resolvedDriver = driverMode === "new"
-      ? await createDriver.mutate({
+      ? await (editingIntake ? (input:Parameters<typeof createDriver.mutate>[0])=>patchJson<DriverListItem,typeof input>(`drivers/${editingIntake.driverId}`,input) : createDriver.mutate)({
           firstName: newDriverFirstName.trim(),
           middleName: newDriverMiddleName.trim() || undefined,
           lastName: newDriverLastName.trim(),
@@ -503,12 +516,13 @@ export function ContractsPage() {
         })
       : null;
     const resolvedCar = carMode === "new"
-      ? await createCar.mutate({
+      ? await (editingIntake ? (input:Parameters<typeof createCar.mutate>[0])=>patchJson<VehicleListItem,typeof input>(`cars/${editingIntake.carId}`,input) : createCar.mutate)({
           vin: newCarVin.trim(),
           plateNumber: newCarPlateNumber.trim(),
           make: newCarMake.trim(),
           model: newCarModel.trim(),
           companyName: newRecordCompanyName.trim() || undefined,
+          printProfile: newCarPrintProfile,
           productionYear: newCarProductionYear ? Number(newCarProductionYear) : undefined,
           mileage: newCarMileage ? Number(newCarMileage) : undefined,
           color: newCarColor.trim() || undefined,
@@ -517,7 +531,8 @@ export function ContractsPage() {
     const resolvedDriverId = resolvedDriver?.id ?? driverId;
     const resolvedCarId = resolvedCar?.id ?? carId;
 
-    const createdContract = await createContract.mutate({
+    if(editingIntake&&(resolvedDriverId!==editingIntake.driverId||resolvedCarId!==editingIntake.carId)){setFormMessage("В этом договоре можно исправить данные выбранных водителя и автомобиля. Для другой выдачи создайте новый договор.");return;}
+    const createdContract = await (editingIntake ? (input:Parameters<typeof createContract.mutate>[0])=>patchJson<ContractListItem,typeof input>(`contracts/${editingIntake.contractId}`,input) : createContract.mutate)({
       driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined} : existingDriverPrintProfile,
       driverId: resolvedDriverId,
       carId: resolvedCarId,
@@ -538,6 +553,46 @@ export function ContractsPage() {
       startDate,
       endDate,
     });
+    intakeRestore.current={contractId:createdContract.id,restore:()=>{
+        setEditingIntake({contractId:createdContract.id,driverId:resolvedDriverId,carId:resolvedCarId,contractNumber:createdContract.contractNumber});
+        setNewRecordCompanyName(newRecordCompanyName);
+        setDriverId(driverId);
+        setCarId(carId);
+        setPrincipalAmount(principalAmount);
+        setInstallmentAmount(installmentAmount);
+        setMonthlyInsuranceAmount(monthlyInsuranceAmount);
+        setMonthlyGpsAmount(monthlyGpsAmount);
+        setInsuranceMode(insuranceMode);
+        setGpsMode(gpsMode);
+        setHandoverMileage(handoverMileage);
+        setHasOsago(hasOsago);
+        setOsagoStartDate(osagoStartDate);
+        setHasCasco(hasCasco);
+        setCascoStartDate(cascoStartDate);
+        setStartDate(startDate);
+        setEndDate(endDate);
+        setNewDriverPrintProfile(newDriverPrintProfile);
+        setNewDriverMiddleName(newDriverMiddleName);
+        setNewDriverFirstName(newDriverFirstName);
+        setNewDriverLastName(newDriverLastName);
+        setNewDriverPhone(newDriverPhone);
+        setNewDriverPassportNumber(newDriverPassportNumber);
+        setNewDriverNearestRelativePhone(newDriverNearestRelativePhone);
+        setNewDriverWeeklyDayOff(newDriverWeeklyDayOff);
+        setNewDriverManagerId(newDriverManagerId);
+        setDriverMode(driverMode);
+        setNewCarVin(newCarVin);
+        setNewCarPlateNumber(newCarPlateNumber);
+        setNewCarMake(newCarMake);
+        setNewCarModel(newCarModel);
+        setNewCarProductionYear(newCarProductionYear);
+        setNewCarPrintProfile(newCarPrintProfile);
+        setNewCarMileage(newCarMileage);
+        setNewCarColor(newCarColor);
+        setCarMode(carMode);
+        setIsCreatePanelOpen(true);setFormMessage("Редактирование заполненного договора. Сохранение обновит этот договор.");
+        requestAnimationFrame(()=>quickFormRef.current?.scrollIntoView({block:"start"}));
+    }};
     setCreatedContractResult(createdContract);
     setPrintContractId(createdContract.id);
     const nextSearchParams = new URLSearchParams(searchParams);
@@ -579,11 +634,13 @@ export function ContractsPage() {
       setNewCarMake("");
       setNewCarModel("");
       setNewCarProductionYear("");
+    setNewCarPrintProfile({});
       setNewCarMileage("");
       setNewCarColor("");
       setCarMode("existing");
     }
-    setFormMessage("Договор создан.");
+    setEditingIntake(null);
+    setFormMessage("Договор сохранён.");
     contractNumberInputRef.current?.focus();
     await Promise.all([api.refetch(), drivers.refetch(), cars.refetch()]);
   }
@@ -658,7 +715,7 @@ export function ContractsPage() {
   return (
     <section className="page-stack contracts-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?()=>{setPrintContractId(null);intakeRestore.current?.restore();}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -807,6 +864,8 @@ export function ContractsPage() {
                       {newCarModelOptions.map((item) => <option key={item} value={item} />)}
                     </datalist>
                     <label className="field-group"><span>Год выпуска</span><input value={newCarProductionYear} onChange={(e) => setNewCarProductionYear(e.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
+                  <VehicleTechnicalFields make={newCarMake} model={newCarModel} year={newCarProductionYear} value={newCarPrintProfile} onChange={setNewCarPrintProfile}/>
+
                     <label className="field-group"><span>Пробег</span><input value={newCarMileage} onChange={(e) => setNewCarMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                     <label className="field-group"><span>Цвет</span><input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" /></label>
                   </>
@@ -853,8 +912,8 @@ export function ContractsPage() {
                 </p>
               ) : null}
               <div className="toolbar">
-                <button disabled={createContract.loading || createDriver.loading || createCar.loading} onClick={() => void handleCreateContract()}>
-                  {createContract.loading || createDriver.loading || createCar.loading ? "Сохраняем..." : "Создать договор"}
+                <button disabled={intakeSaveLoading || createContract.loading || createDriver.loading || createCar.loading} onClick={() => void handleCreateContract()}>
+                  {createContract.loading || createDriver.loading || createCar.loading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Создать договор"}
                 </button>
               </div>
               <p className="panel-note">

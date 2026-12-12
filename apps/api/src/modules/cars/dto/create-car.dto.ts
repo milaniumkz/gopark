@@ -1,4 +1,5 @@
 export interface CreateCarDto {
+  printProfile?: import("@gopark/contracts").VehiclePrintProfile;
   vin: string;
   plateNumber: string;
   make: string;
