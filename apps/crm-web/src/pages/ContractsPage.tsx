@@ -327,18 +327,12 @@ export function ContractsPage() {
   const actionMenuContract = actionMenuContractId
     ? filteredContracts.find((item) => item.id === actionMenuContractId) ?? contracts.find((item) => item.id === actionMenuContractId) ?? null
     : null;
-  const selectedCarMaxIssuedAmount = useMemo(
-    () =>
-      Math.max(
-        0,
-        ...contracts
-          .filter((item) => item.carId === carId)
-          .map((item) => item.financedAmount),
-      ),
-    [carId, contracts],
+  const selectedCarPreviousContract = useMemo(
+    () => contracts.filter(item=>item.carId===carId).sort((a,b)=>(b.createdAt??"").localeCompare(a.createdAt??"") || b.contractNumber.localeCompare(a.contractNumber,undefined,{numeric:true}))[0],
+    [carId,contracts],
   );
-  const isPrincipalAbovePreviousIssue =
-    selectedCarMaxIssuedAmount > 0 && Number(principalAmount) > selectedCarMaxIssuedAmount;
+  const selectedCarMaxIssuedAmount = selectedCarPreviousContract ? selectedCarPreviousContract.principalAmount??selectedCarPreviousContract.financedAmount : null;
+  const isPrincipalAbovePreviousIssue = selectedCarMaxIssuedAmount!==null && Number(principalAmount)>selectedCarMaxIssuedAmount;
 
   const defaultContractCompany = getDefaultContractCompany(companies, session.companyName);
   useEffect(() => {
@@ -486,7 +480,7 @@ export function ContractsPage() {
     }
 
     if (carMode === "existing" && isPrincipalAbovePreviousIssue) {
-      setFormMessage(`Сумма по авто не может быть выше предыдущей выдачи: максимум ${formatCurrency(selectedCarMaxIssuedAmount)}. Перерасчитайте договор.`);
+      setFormMessage(`Сумма по авто не может быть выше предыдущей выдачи: максимум ${formatCurrency(selectedCarMaxIssuedAmount??0)}. Перерасчитайте договор.`);
       quickFormRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
       return;
     }
@@ -855,7 +849,7 @@ export function ContractsPage() {
               </p>
               {carMode === "existing" && isPrincipalAbovePreviousIssue ? (
                 <p className="panel-note">
-                  Сумма по авто выше предыдущей выдачи. Максимум: {formatCurrency(selectedCarMaxIssuedAmount)}. Перерасчитайте договор.
+                  Сумма по авто выше предыдущей выдачи. Максимум: {formatCurrency(selectedCarMaxIssuedAmount??0)}. Перерасчитайте договор.
                 </p>
               ) : null}
               <div className="toolbar">

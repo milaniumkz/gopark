@@ -72,8 +72,8 @@ export function VehicleDetailPage() {
   const vehicleIncidents = (incidentsApi.data ?? []).filter((item) => item.carId === api.data?.id);
   const allVehiclePayments = (paymentsApi.data ?? []).filter((item) => vehicleContractIds.has(item.contractId));
   const vehiclePayments = allVehiclePayments.filter((item) => item.contractId === activeContract?.id);
-  const vehicleHistoryPaidTotal = allVehiclePayments.reduce((sum, item) => sum + item.appliedAmount, 0);
-  const vehicleHistoryDebtTotal = vehicleContracts.reduce((sum, item) => sum + item.currentDebt, 0);
+  const currentContractPaidTotal = vehiclePayments.reduce((sum, item) => sum + item.appliedAmount, 0);
+
   const hasOperationalRisk =
     ["maintenance", "accident", "impound", "written_off"].includes(api.data?.status ?? "") || vehicleIncidents.length > 0;
   const hasActiveFinanceProfile = Boolean(api.data?.activeContractId) || (api.data?.financedAmount ?? 0) > 0;
@@ -525,12 +525,12 @@ export function VehicleDetailPage() {
                 <strong>{vehicleContracts.length}</strong>
               </div>
               <div>
-                <span>Оплачено по машине</span>
-                <strong>{formatCurrency(vehicleHistoryPaidTotal)}</strong>
+                <span>Оплачено по действующему договору</span>
+                <strong>{formatCurrency(currentContractPaidTotal)}</strong>
               </div>
               <div>
-                <span>Остаток долга по всем договорам</span>
-                <strong>{formatCurrency(vehicleHistoryDebtTotal)}</strong>
+                <span>Долг по действующему договору</span>
+                <strong>{formatCurrency(activeContract?.currentDebt??0)}</strong>
               </div>
             </div>
             <AsyncState
@@ -552,7 +552,7 @@ export function VehicleDetailPage() {
                   return (
                     <div key={contract.id}>
                       <span>
-                        {formatDateOnly(contract.startDate)} — {contract.endDate ? formatDateOnly(contract.endDate) : "по сегодня"} · {getContractStatusLabel(contract.status)}
+                        {formatDateOnly(contract.startDate)} — {(contract.endedAt??contract.endDate) ? formatDateOnly((contract.endedAt??contract.endDate)!) : "по сегодня"} · {getContractStatusLabel(contract.status)}
                       </span>
                       <strong>
                         {driverName} · договор {contract.contractNumber}

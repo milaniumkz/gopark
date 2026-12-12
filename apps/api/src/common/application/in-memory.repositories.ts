@@ -606,10 +606,10 @@ export class InMemoryContractRepository implements ContractRepository {
     return contract ? this.getById(contract.id) : null;
   }
 
-  async getMaxIssuedAmountByCar(carId: string) {
-    return seedContracts
-      .filter((item) => item.carId === carId)
-      .reduce((max, item) => Math.max(max, item.financedAmount), 0);
+  async getPreviousIssuedAmountByCar(carId: string, beforeContractId?: string) {
+    const index=beforeContractId?seedContracts.findIndex(c=>c.id===beforeContractId):seedContracts.length;
+    const previous=seedContracts.slice(0,index).filter(c=>c.carId===carId).at(-1);
+    return previous ? (seedContractDetails.find(c=>c.id===previous.id)?.principalAmount??previous.financedAmount) : null;
   }
 
   async getNextNumber(): Promise<string> {
@@ -656,7 +656,7 @@ export class InMemoryContractRepository implements ContractRepository {
 
     seedContracts.push(item);
     for (const existingContract of seedContracts) {
-      if (existingContract.driverId === input.driverId && existingContract.id !== item.id && existingContract.status === "active") {
+      if ((existingContract.driverId === input.driverId || existingContract.carId === input.carId) && existingContract.id !== item.id && existingContract.status === "active") {
         existingContract.status = "closed";
       }
     }

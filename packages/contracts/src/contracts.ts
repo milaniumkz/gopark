@@ -4,6 +4,8 @@ export interface ContractListItem {
   carId: string;
   status: string;
   contractNumber: string;
+  principalAmount?: number;
+  createdAt?: string;
   financedAmount: number;
   installmentAmount: number;
   monthlyInsuranceAmount?: number | null;
