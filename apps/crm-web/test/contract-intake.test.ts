@@ -25,3 +25,13 @@ test("lost successful contract response does not allocate another number on retr
 test("conflicting car identity, active contract or company blocks additional writes",async()=>{
  const f=fixture();await saveContractIntake(input,f.ports);const before=[...f.writes];await assert.rejects(()=>saveContractIntake({...input,car:{...input.car,plateNumber:"DIFFERENT"}},f.ports),/другому автомобилю/);await assert.rejects(()=>saveContractIntake({...input,contract:{...input.contract,financedAmount:2000}},f.ports),/действующий договор/);await assert.rejects(()=>saveContractIntake({...input,car:{...input.car,companyName:"Other"}},f.ports),/одной компании/);assert.deepEqual(f.writes,before);
 });
+
+test("returning to the completed intake edits the same records even when the phone changes",async()=>{
+ const f=fixture();const saved=await saveContractIntake(input,f.ports);
+ f.ports.updateDriver=async(id,body)=>{f.writes.push("patch-driver");Object.assign(f.drivers[0],body);return f.drivers[0];};
+ f.ports.updateCar=async(id,body)=>{f.writes.push("patch-car");Object.assign(f.cars[0],body);return f.cars[0];};
+ f.ports.updateContract=async(id,body)=>{f.writes.push("patch-contract");Object.assign(f.contracts[0],body);return f.contracts[0];};
+ const updated=await saveContractIntake({...input,driver:{...input.driver,phone:"0500000002"},contract:{...input.contract,installmentAmount:2400},editing:{contractId:saved.contract.id,driverId:saved.driver.id,carId:saved.car.id}},f.ports);
+ assert.equal(updated.contract.id,saved.contract.id);assert.equal(updated.driver.phone,"0500000002");assert.equal(updated.contract.installmentAmount,2400);
+ assert.deepEqual([f.drivers.length,f.cars.length,f.contracts.length],[1,1,1]);assert.deepEqual(f.writes,["driver","car","contract","patch-driver","patch-car","patch-contract"]);
+});

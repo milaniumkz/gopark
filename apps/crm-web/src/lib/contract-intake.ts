@@ -4,6 +4,9 @@ export type IntakeCarInput = {vin:string;plateNumber:string;make:string;model:st
 export type IntakeContractInput = {principalAmount:number;financedAmount:number;installmentAmount:number;startDate:string;endDate:string;[key:string]:unknown};
 export type IntakePorts = {
   drivers:()=>Promise<DriverListItem[]>;cars:()=>Promise<VehicleListItem[]>;contracts:()=>Promise<ContractListItem[]>;
+  updateDriver?:(id:string,input:IntakeDriverInput)=>Promise<DriverListItem>;
+  updateCar?:(id:string,input:IntakeCarInput)=>Promise<VehicleListItem>;
+  updateContract?:(id:string,input:IntakeContractInput)=>Promise<ContractListItem>;
   createDriver:(input:IntakeDriverInput)=>Promise<DriverListItem>;
   createCar:(input:IntakeCarInput)=>Promise<VehicleListItem>;
   createContract:(input:IntakeContractInput&{driverId:string;carId:string})=>Promise<ContractListItem>;
@@ -12,9 +15,19 @@ const key=(v:string)=>v.trim().replace(/\s+/g,"").toUpperCase();
 const phone=(v:string)=>v.replace(/\D/g,"");
 export function isValidIntakePhone(value:string):boolean{return /^\+?[\d() .-]+$/.test(value.trim())&&/^\d{9,15}$/.test(phone(value));}
 /** Re-read persisted progress before every attempt, including after an uncertain network response. */
-export async function saveContractIntake(input:{driver:IntakeDriverInput;car:IntakeCarInput;contract:IntakeContractInput},ports:IntakePorts){
+export async function saveContractIntake(input:{driver:IntakeDriverInput;car:IntakeCarInput;contract:IntakeContractInput;editing?:{contractId:string;driverId:string;carId:string}},ports:IntakePorts){
   if(!isValidIntakePhone(input.driver.phone))throw Error("Укажите корректный телефон водителя: от 9 до 15 цифр.");
   const [drivers,cars,contracts]=await Promise.all([ports.drivers(),ports.cars(),ports.contracts()]);
+  if(input.editing){
+    const existing=contracts.find(c=>c.id===input.editing!.contractId);
+    if(!existing||existing.driverId!==input.editing.driverId||existing.carId!==input.editing.carId)throw Error("Не найден исходный договор для редактирования. Обновите страницу.");
+    if(!ports.updateDriver||!ports.updateCar||!ports.updateContract)throw Error("Редактирование этой формы недоступно");
+    const driver=await ports.updateDriver(input.editing.driverId,input.driver);
+    const car=await ports.updateCar(input.editing.carId,input.car);
+    const contract=await ports.updateContract(input.editing.contractId,input.contract);
+    return {driver,car,contract,reusedDriver:true};
+  }
+
   const matchedDrivers=drivers.filter(d=>phone(d.phone)===phone(input.driver.phone));
   if(matchedDrivers.length>1)throw Error("По этому телефону найдено несколько водителей. Выберите нужного в разделе «Договоры».");
   const existingDriver=matchedDrivers[0];

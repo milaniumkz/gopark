@@ -36,3 +36,17 @@ export function validateFormFields(root: HTMLElement | null): boolean {
 export function refreshFormValidation(root: HTMLElement | null) {
   root?.querySelectorAll<Field>(".form-field-invalid").forEach(updateFormValidation);
 }
+
+/** A visible summary is necessary when invalid fields are below the fold. */
+export function formValidationSummary(root:HTMLElement|null):string {
+ const labels=Array.from(root?.querySelectorAll<Field>('[aria-invalid="true"]')??[]).map(field=>{
+  const label=field.closest("label")?.querySelector("span")?.textContent??field.getAttribute("aria-label")??field.getAttribute("placeholder")??"Поле без названия";
+  const reason=field.validity.rangeOverflow?"дата или значение больше допустимого":field.validity.rangeUnderflow?"дата или значение меньше допустимого":field.dataset.selectionRequired==="true"&&!field.dataset.selectionValue?"выберите вариант из списка":field.value.trim()?"проверьте значение":"заполните";
+  return `${label.replace(/\s*\*\s*$/,"")} — ${reason}`;
+ });
+ return labels.length?`Проверьте поля: ${[...new Set(labels)].join("; ")}.`:"Проверьте выделенные поля.";
+}
+export function highlightFormError(root:HTMLElement|null,label:string){
+ const field=Array.from(root?.querySelectorAll<Field>("input,select,textarea")??[]).find(f=>f.closest("label")?.querySelector("span")?.textContent?.replace(/\s*\*\s*$/,"")===label);
+ if(field&&!("readOnly" in field&&field.readOnly)){mark(field,true);field.scrollIntoView({block:"center",behavior:"smooth"});field.focus({preventScroll:true});}
+}

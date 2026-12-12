@@ -1,3 +1,5 @@
+import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
+import type {VehiclePrintProfile} from "@gopark/contracts";
 import { formatContractTerm } from "../lib/contract-term";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useNavigate, useSearchParams } from "react-router-dom";
@@ -180,6 +182,7 @@ export function VehiclesPage() {
   const [model, setModel] = useState("");
   const [templateLabel, setTemplateLabel] = useState("");
   const [companyName, setCompanyName] = useState("");
+  const [vehiclePrintProfile,setVehiclePrintProfile]=useState<VehiclePrintProfile>({});
   const [productionYear, setProductionYear] = useState("");
   const [mileage, setMileage] = useState("");
   const [color, setColor] = useState("");
@@ -227,6 +230,7 @@ export function VehiclesPage() {
       make: string;
       model: string;
       companyName?: string;
+      printProfile?: VehiclePrintProfile;
       productionYear?: number;
       mileage?: number;
       color?: string;
@@ -626,6 +630,7 @@ export function VehiclesPage() {
     setModel(matchedTemplate.model ?? "");
     setCompanyName(matchedTemplate.companyName ?? "");
     setProductionYear(matchedTemplate.productionYear ? String(matchedTemplate.productionYear) : "");
+    setVehiclePrintProfile(Object.fromEntries(["vehicleCategory","vehiclePower","vehicleUnladenMass","vehicleCountry","vehicleEngineType"].map(k=>[k,matchedTemplate.printProfile?.[k as keyof VehiclePrintProfile]??""])));
     setMileage(matchedTemplate.mileage ? String(matchedTemplate.mileage) : "");
     setColor(matchedTemplate.color ?? "");
     setPurchasePrice(matchedTemplate.purchasePrice ? String(matchedTemplate.purchasePrice) : "");
@@ -681,6 +686,7 @@ export function VehiclesPage() {
       make,
       model,
       companyName: companyName || undefined,
+      printProfile: vehiclePrintProfile,
       productionYear: productionYear ? Number(productionYear) : undefined,
       mileage: mileage ? Number(mileage) : undefined,
       color: color.trim() || undefined,
@@ -761,6 +767,7 @@ export function VehiclesPage() {
     setModel("");
     setCompanyName(defaultContractCompany);
     setProductionYear("");
+    setVehiclePrintProfile({});
     setMileage("");
     setColor("");
     setPurchasePrice("");
@@ -1046,6 +1053,8 @@ export function VehiclesPage() {
                   placeholder="Год выпуска"
                   inputMode="numeric"
                 />
+                  <VehicleTechnicalFields make={make} model={model} year={productionYear} value={vehiclePrintProfile} onChange={setVehiclePrintProfile}/>
+
                 <input value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" />
                 <input value={color} onChange={(e) => setColor(e.target.value)} placeholder="Цвет" />
                 <input value={purchasePrice} onChange={(e) => setPurchasePrice(e.target.value)} placeholder="Цена покупки" inputMode="numeric" />

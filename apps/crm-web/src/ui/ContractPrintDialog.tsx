@@ -1,8 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useEffect, useRef, useState } from "react";
-import { CONTRACT_PRINT_FIELDS, isOptionalContractPrintField, REPRESENTATIVE_PROFILE_FIELDS, type OwnPrintProfile, type ContractPrintPreparation, type ContractPrintValues } from "@gopark/contracts";
+import { CONTRACT_PRINT_FIELDS, isOptionalContractPrintField, REPRESENTATIVE_PROFILE_FIELDS, type OwnPrintProfile, type ContractPrintPreparation, type ContractPrintField, type ContractPrintValues } from "@gopark/contracts";
 import { fetchJson, fetchPdf, postJson } from "../lib/api";
-import { validateFormFields, updateFormValidation } from "../lib/form-validation";
+import { validateFormFields, updateFormValidation, formValidationSummary, highlightFormError } from "../lib/form-validation";
 import { useAuth } from "./AuthContext";
 import { formatLicenseExperience } from "../lib/driver-license";
 import { getLocalDateOnly } from "../lib/utils";
@@ -26,7 +26,8 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
   function backToContract(){if(onBackToContract){onBackToContract();return;}onClose();navigate(`/contracts/${contractId}?edit=1`);}
   const[prepared,setPrepared]=useState<ContractPrintPreparation|null>(null),[values,setValues]=useState<ContractPrintValues|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(true),[url,setUrl]=useState(""),[blob,setBlob]=useState<Blob|null>(null),[editing,setEditing]=useState(false),[previewReady,setPreviewReady]=useState(false);
   const formRef=useRef<HTMLDivElement>(null),dialogRef=useRef<HTMLDivElement>(null),frameRef=useRef<HTMLIFrameElement>(null),saving=useRef(false);
-  const ready=(v:ContractPrintValues)=>Object.entries(v).every(([key,x])=>optional(key)||typeof x==="string"&&!!x.trim());
+  const needed=(data:ContractPrintPreparation,key:string)=>(data.requiredFields??Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!optional(k))).includes(key as ContractPrintField);
+  const ready=(data:ContractPrintPreparation)=>Object.keys(CONTRACT_PRINT_FIELDS).every(key=>!needed(data,key)||!!data.values[key as ContractPrintField]?.trim());
   useEffect(()=>{
     let cancelled=false;
     setBusy(true);setError("");setPrepared(null);setValues(null);setBlob(null);setUrl("");setEditing(false);setPreviewReady(false);
@@ -36,7 +37,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
       const canRestore=Object.keys(changes).length>0;
       setPrepared(data);setValues({...data.values,...changes});
       if(canRestore){setEditing(true);return;}
-      if(data.saved || ready(data.values)&&canPrepare){
+      if(data.saved || ready(data)&&canPrepare){
         const result=await fetchPdf(data.saved?`contracts/${contractId}/documents.pdf`:`contracts/${contractId}/print`,data.saved?undefined:data.values);
         if(!cancelled){setBlob(result);setEditing(false);}
       }else setEditing(true);
@@ -51,8 +52,10 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
   },[onClose]);
   async function submit(){
     if(!values||saving.current||!canPrepare)return;
-    if(!validateFormFields(formRef.current)){setError("Заполните выделенные поля. Эти данные попадут в документы.");return;}
-    saving.current=true;setBusy(true);setError("");try{const result=await fetchPdf(`contracts/${contractId}/print`,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){setError(e instanceof Error?e.message:"Не удалось подготовить PDF");}finally{saving.current=false;setBusy(false);}
+    if(!validateFormFields(formRef.current)){setError(formValidationSummary(formRef.current));return;}
+    const missing=prepared?Object.keys(CONTRACT_PRINT_FIELDS).filter(key=>needed(prepared,key)&&!values[key as ContractPrintField]?.trim()):[];
+    if(missing.length){setError(`Заполните поля: ${missing.map(key=>CONTRACT_PRINT_FIELDS[key as ContractPrintField]).join("; ")}. Данные договора и создателя исправляются в исходной форме.`);return;}
+    saving.current=true;setBusy(true);setError("");try{const result=await fetchPdf(`contracts/${contractId}/print`,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
   }
   async function savePersonal(){if(!values||busy||!prepared?.canSaveProfile)return;setBusy(true);setError("");try{await postJson<OwnPrintProfile,Record<string,string>>("contract-print-profiles/me",Object.fromEntries(REPRESENTATIVE_PROFILE_FIELDS.map(k=>[k,values[k]])));setNotice("Реквизиты представителя сохранены в вашем аккаунте.");}catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить реквизиты");}finally{setBusy(false);}}
   function print(){try{const win=frameRef.current?.contentWindow;if(!win)throw Error();win.focus();win.print();}catch{setError("Откройте PDF отдельной вкладкой и нажмите значок принтера в просмотрщике.");}}
@@ -64,7 +67,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
       <p className="print-note">{prepared?.canSaveProfile?"IDN, МКК и доверенность сохранятся в вашем аккаунте и подставятся в следующих договорах.":"Представитель определяется по создателю договора. Реквизиты другого сотрудника не записываются в ваш аккаунт."}</p>
       {prepared?.canSaveProfile?<button type="button" disabled={busy} onClick={()=>void savePersonal()}>Сохранить мои реквизиты</button>:null}
       {!values.representativeName?<p className="directory-error">В истории договора не найден его создатель. Подставлять текущего сотрудника вместо него нельзя; обратитесь к владельцу CRM.</p>:null}
-      {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div className="print-fields-grid">{keys.map(key=><label key={key}><span>{CONTRACT_PRINT_FIELDS[key]}{!immutable.has(key)&&!optional(key)?" *":""}</span><input required={!immutable.has(key)&&!optional(key)} readOnly={immutable.has(key)||!canPrepare} maxLength={1000} type={key.endsWith("Date")?"date":"text"} max={key==="driverLicenseIssuedDate"?getLocalDateOnly():undefined} value={values[key]??""} onChange={e=>changeValues({...values,[key]:e.target.value})}/>{key==="driverLicenseIssuedDate"?<small>Стаж по дате выдачи: {formatLicenseExperience(values[key]??"")}</small>:null}</label>)}</div></fieldset>)}
+      {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div className="print-fields-grid">{keys.map(key=><label key={key}><span>{CONTRACT_PRINT_FIELDS[key]}{!immutable.has(key)&&!!prepared&&needed(prepared,key)?" *":""}</span><input data-print-field={key} required={!immutable.has(key)&&!!prepared&&needed(prepared,key)} readOnly={immutable.has(key)||!canPrepare} maxLength={1000} type={key.endsWith("Date")?"date":"text"} max={key==="driverLicenseIssuedDate"?getLocalDateOnly():undefined} value={values[key]??""} onChange={e=>changeValues({...values,[key]:e.target.value})}/>{key==="driverLicenseIssuedDate"?<small>Стаж по дате выдачи: {formatLicenseExperience(values[key]??"")}</small>:null}</label>)}</div></fieldset>)}
     </div>:null}
     {!editing&&prepared?.documentTitles?<details className="print-packet-contents"><summary>Состав пакета: {prepared.documentCount} документов</summary><ol>{prepared.documentTitles.map(title=><li key={title}>{title}</li>)}</ol></details>:null}
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}

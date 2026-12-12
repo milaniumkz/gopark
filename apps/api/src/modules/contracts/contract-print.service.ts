@@ -1,7 +1,7 @@
 import { assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { ContractPrintProfilesService } from "./contract-print-profiles.service.js";
 import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
-import { completeContractPrintTemplates, isOptionalContractPrintField, DRIVER_PRINT_PROFILE_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
+import { completeContractPrintTemplates, requiredContractPrintFields, isOptionalContractPrintField, DRIVER_PRINT_PROFILE_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 import { makeUserRepository } from "../../common/application/repository.factory.js";
 import type { RequestUser } from "../rbac/request-user.js";
@@ -81,7 +81,7 @@ export class ContractPrintService implements OnModuleDestroy {
     }
     const templates=completeContractPrintTemplates(snapshot?.templates??await this.templates.get());
     const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).every(k=>((k.startsWith("driverLicense") && snapshot.values[k as keyof ContractPrintValues]===undefined) || snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]));
-    return{values,canSaveProfile:!!creator&&actor?.id===creator.id,saved,templateRevision:templates.revision,documentCount:templates.documents.length,documentTitles:templates.documents.map(d=>d.title)};
+    return{values,requiredFields:requiredContractPrintFields(templates),canSaveProfile:!!creator&&actor?.id===creator.id,saved,templateRevision:templates.revision,documentCount:templates.documents.length,documentTitles:templates.documents.map(d=>d.title)};
   }
   async saveAndRender(id:string,input:ContractPrintEditableFields,user:RequestUser|null):Promise<Buffer>{
     const prepared=await this.prepare(id,user,false);
