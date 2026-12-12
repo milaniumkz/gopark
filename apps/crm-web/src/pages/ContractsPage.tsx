@@ -1,3 +1,4 @@
+import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
 import { ContractCreatorField } from "../ui/ContractCreatorField";
@@ -140,7 +141,7 @@ export function ContractsPage() {
   const [newDriverPrintProfile, setNewDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
-  const intakeRestore=useRef<{contractId:string;restore:()=>void}|null>(null);
+  const intakeRestore=useRef<{contractId:string;restore:(values?:ContractPrintValues)=>void}|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -275,9 +276,10 @@ export function ContractsPage() {
   useEffect(() => { refreshFormValidation(quickFormRef.current); }, [hasOsago, hasCasco]);
 
   useEffect(() => {
+    if(editingIntake)return;
     const driver = availableDrivers.find(d => d.id === driverId);
     setExistingDriverPrintProfile({...driver?.printProfile,driverLicenseNumber:driver?.licenseNumber??driver?.printProfile?.driverLicenseNumber??"",driverPassport:driver?.passportNumber??driver?.printProfile?.driverPassport??"",relativeContact:driver?.printProfile?.relativeContact??driver?.nearestRelativePhone??""});
-  }, [driverId, drivers.data]);
+  }, [driverId, drivers.data,editingIntake]);
   const driverMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.fullName])), [availableDrivers]);
   const driverWeekOffMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.weeklyDayOff ?? ""])), [availableDrivers]);
   const driverCompanyMap = useMemo(() => new Map(availableDrivers.map((item) => [item.id, item.companyName ?? ""])), [availableDrivers]);
@@ -509,7 +511,7 @@ export function ContractsPage() {
           nearestRelativePhone: newDriverNearestRelativePhone.trim() || undefined,
           licenseNumber: newDriverPrintProfile.driverLicenseNumber?.trim() || undefined,
           passportNumber: newDriverPassportNumber.trim() || undefined,
-          printProfile: newDriverPrintProfile,
+          printProfile: {...newDriverPrintProfile,relativeContact:newDriverNearestRelativePhone||undefined},
           companyName: newRecordCompanyName.trim() || undefined,
           weeklyDayOff: newDriverWeeklyDayOff || undefined,
           managerId: newDriverManagerId || undefined,
@@ -533,7 +535,7 @@ export function ContractsPage() {
 
     if(editingIntake&&(resolvedDriverId!==editingIntake.driverId||resolvedCarId!==editingIntake.carId)){setFormMessage("В этом договоре можно исправить данные выбранных водителя и автомобиля. Для другой выдачи создайте новый договор.");return;}
     const createdContract = await (editingIntake ? (input:Parameters<typeof createContract.mutate>[0])=>patchJson<ContractListItem,typeof input>(`contracts/${editingIntake.contractId}`,input) : createContract.mutate)({
-      driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined} : existingDriverPrintProfile,
+      driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined,relativeContact:newDriverNearestRelativePhone||undefined} : existingDriverPrintProfile,
       driverId: resolvedDriverId,
       carId: resolvedCarId,
       principalAmount: Number(principalAmount),
@@ -553,7 +555,7 @@ export function ContractsPage() {
       startDate,
       endDate,
     });
-    intakeRestore.current={contractId:createdContract.id,restore:()=>{
+    intakeRestore.current={contractId:createdContract.id,restore:(printValues)=>{
         setEditingIntake({contractId:createdContract.id,driverId:resolvedDriverId,carId:resolvedCarId,contractNumber:createdContract.contractNumber});
         setNewRecordCompanyName(newRecordCompanyName);
         setDriverId(driverId);
@@ -590,6 +592,13 @@ export function ContractsPage() {
         setNewCarMileage(newCarMileage);
         setNewCarColor(newCarColor);
         setCarMode(carMode);
+        if(printValues){
+          const profile=Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]]));
+          if(driverMode==="new"){
+            setNewDriverPrintProfile(profile);setNewDriverPhone(printValues.driverPhone);setNewDriverPassportNumber(printValues.driverPassport);setNewDriverNearestRelativePhone(printValues.relativeContact);
+          }else setExistingDriverPrintProfile(profile);
+          if(carMode==="new"){setNewCarPrintProfile(Object.fromEntries(VEHICLE_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]])));setNewCarProductionYear(printValues.vehicleYear);setNewCarColor(printValues.vehicleColor);}
+        }
         setIsCreatePanelOpen(true);setFormMessage("Редактирование заполненного договора. Сохранение обновит этот договор.");
         requestAnimationFrame(()=>quickFormRef.current?.scrollIntoView({block:"start"}));
     }};
@@ -715,7 +724,7 @@ export function ContractsPage() {
   return (
     <section className="page-stack contracts-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?()=>{setPrintContractId(null);intakeRestore.current?.restore();}:undefined} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -821,8 +830,8 @@ export function ContractsPage() {
                     {driverId ? <DriverPrintFields value={existingDriverPrintProfile} onChange={setExistingDriverPrintProfile} required includePassport includeRelative/> : null}</>
                 ) : (
                   <>
-                    <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
-                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>setNewDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
+                    <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e)=>{setNewDriverFirstName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[newDriverLastName,e.target.value,newDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Имя водителя" /></label>
+                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e)=>{setNewDriverLastName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[e.target.value,newDriverFirstName,newDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>{setNewDriverMiddleName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[newDriverLastName,newDriverFirstName,e.target.value].filter(Boolean).join(" ")}));}} placeholder="Отчество"/></label>
                     <label className="field-group"><span>Телефон водителя *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
                     <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={newDriverPrintProfile} onChange={setNewDriverPrintProfile} required/>
                     <label className="field-group"><span>Телефон ближайшего родственника *</span><input required value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" /></label>
@@ -864,7 +873,7 @@ export function ContractsPage() {
                       {newCarModelOptions.map((item) => <option key={item} value={item} />)}
                     </datalist>
                     <label className="field-group"><span>Год выпуска</span><input value={newCarProductionYear} onChange={(e) => setNewCarProductionYear(e.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
-                  <VehicleTechnicalFields make={newCarMake} model={newCarModel} year={newCarProductionYear} value={newCarPrintProfile} onChange={setNewCarPrintProfile}/>
+                  <VehicleTechnicalFields make={newCarMake} model={newCarModel} year={newCarProductionYear} value={newCarPrintProfile} onChange={setNewCarPrintProfile} preserveInitial={!!editingIntake}/>
 
                     <label className="field-group"><span>Пробег</span><input value={newCarMileage} onChange={(e) => setNewCarMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                     <label className="field-group"><span>Цвет</span><input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" /></label>

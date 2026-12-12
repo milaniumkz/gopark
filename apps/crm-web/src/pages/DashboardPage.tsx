@@ -1,3 +1,4 @@
+import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
 import { ContractCreatorField } from "../ui/ContractCreatorField";
@@ -263,7 +264,7 @@ export function DashboardPage() {
   const [quickDriverPrintProfile, setQuickDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
-  const intakeRestore=useRef<{contractId:string;restore:()=>void}|null>(null);
+  const intakeRestore=useRef<{contractId:string;restore:(values?:ContractPrintValues)=>void}|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
@@ -829,7 +830,7 @@ export function DashboardPage() {
           nearestRelativePhone: quickDriverNearestRelativePhone || undefined,
           licenseNumber: quickDriverPrintProfile.driverLicenseNumber || undefined,
           passportNumber: quickDriverPassportNumber || undefined,
-          printProfile: quickDriverPrintProfile,
+          printProfile: {...quickDriverPrintProfile,relativeContact:quickDriverNearestRelativePhone||undefined},
           companyName: quickCompanyName || undefined,
           weeklyDayOff: quickDriverWeeklyDayOff || undefined,
           managerId: quickManagerId || undefined,
@@ -845,7 +846,7 @@ export function DashboardPage() {
         mileage: toOptionalNumber(quickMileage),
         },
         contract: {
-        driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined},
+        driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined,relativeContact:quickDriverNearestRelativePhone||undefined},
         principalAmount: Number(quickPrincipalAmount),
         financedAmount: Number(quickPrincipalAmount),
         installmentAmount: Number(quickDailyPayment),
@@ -875,7 +876,7 @@ export function DashboardPage() {
         createContract: input => postJson<ContractListItem, typeof input>("contracts", input),
       });
 
-      intakeRestore.current={contractId:contract.id,restore:()=>{
+      intakeRestore.current={contractId:contract.id,restore:(printValues)=>{
           setEditingIntake({contractId:contract.id,driverId:driver.id,carId:car.id,contractNumber:contract.contractNumber});
           setQuickDriverPrintProfile(quickDriverPrintProfile);
           setQuickDriverMiddleName(quickDriverMiddleName);
@@ -906,6 +907,11 @@ export function DashboardPage() {
           setQuickCascoStartDate(quickCascoStartDate);
           setQuickStartDate(quickStartDate);
           setQuickEndDate(quickEndDate);
+          if(printValues){
+            setQuickDriverPrintProfile(Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]])));
+            setQuickDriverPhone(printValues.driverPhone);setQuickDriverPassportNumber(printValues.driverPassport);setQuickDriverNearestRelativePhone(printValues.relativeContact);
+            setQuickCarPrintProfile(Object.fromEntries(VEHICLE_PRINT_PROFILE_FIELDS.map(key=>[key,printValues[key]])));setQuickProductionYear(printValues.vehicleYear);
+          }
           setIsQuickCreateOpen(true);setQuickCreateMessage("Редактирование заполненного договора. Сохранение обновит этот договор.");
       }};
       setIsQuickCreateOpen(false);
@@ -1229,7 +1235,7 @@ export function DashboardPage() {
   return (
     <section className="page-stack dashboard-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
-      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?()=>{setPrintContractId(null);intakeRestore.current?.restore();}:undefined} /> : null}
+      {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -1314,8 +1320,8 @@ export function DashboardPage() {
               <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label><ContractCreatorField/></div>
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
-                <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
-                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>setQuickDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
+                <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event)=>{setQuickDriverFirstName(event.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[quickDriverLastName,event.target.value,quickDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Имя" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event)=>{setQuickDriverLastName(event.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[event.target.value,quickDriverFirstName,quickDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>{setQuickDriverMiddleName(e.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[quickDriverLastName,quickDriverFirstName,e.target.value].filter(Boolean).join(" ")}));}} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
                 <label className="field-group"><span>Телефон родственника *</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
                 <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={quickDriverPrintProfile} onChange={setQuickDriverPrintProfile} required/>
@@ -1351,7 +1357,7 @@ export function DashboardPage() {
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <label className="field-group"><span>Год выпуска</span><input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
-                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile}/>
+                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile} preserveInitial={!!editingIntake}/>
 
                 <label className="field-group"><span>Пробег</span><input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                 <label className="field-group"><span>Компания</span><select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>

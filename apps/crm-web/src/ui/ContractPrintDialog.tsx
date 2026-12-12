@@ -18,12 +18,12 @@ const groups:[string,(keyof ContractPrintValues)[]][]=[
   ["Данные автомобиля",["vehicleVin","vehicleYear","vehicleCategory","vehicleCountry","vehicleChassisBody","vehicleColor","vehiclePower","vehicleEngineType","vehicleUnladenMass","vehicleRegistrationDocument","vehicleRegistrationDate"]],
   ["Реквизиты компании",["sellerName","sellerInn","sellerRegistration","sellerOkpo","sellerAddress"]],
 ];
-export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true}:{contractId:string;onClose:()=>void;onBackToContract?:()=>void;canPrepare?:boolean}){
+export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true}:{contractId:string;onClose:()=>void;onBackToContract?:(values?:ContractPrintValues)=>void;canPrepare?:boolean}){
   const {session}=useAuth();
   const navigate=useNavigate();
   const draftKey=contractPrintDraftKey(session.requestUserRole,session.requestUserId,contractId);
   function changeValues(next:ContractPrintValues){setValues(next);if(prepared)saveContractPrintDraft(draftKey,prepared.values,next);}
-  function backToContract(){if(onBackToContract){onBackToContract();return;}onClose();navigate(`/contracts/${contractId}?edit=1`);}
+  function backToContract(){if(onBackToContract){onBackToContract(values??undefined);return;}onClose();navigate(`/contracts/${contractId}?edit=1`);}
   const[prepared,setPrepared]=useState<ContractPrintPreparation|null>(null),[values,setValues]=useState<ContractPrintValues|null>(null),[error,setError]=useState(""),[notice,setNotice]=useState(""),[busy,setBusy]=useState(true),[url,setUrl]=useState(""),[blob,setBlob]=useState<Blob|null>(null),[editing,setEditing]=useState(false),[previewReady,setPreviewReady]=useState(false);
   const formRef=useRef<HTMLDivElement>(null),dialogRef=useRef<HTMLDivElement>(null),frameRef=useRef<HTMLIFrameElement>(null),saving=useRef(false);
   const needed=(data:ContractPrintPreparation,key:string)=>(data.requiredFields??Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!optional(k))).includes(key as ContractPrintField);
