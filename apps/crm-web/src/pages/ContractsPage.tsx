@@ -511,7 +511,7 @@ export function ContractsPage() {
           nearestRelativePhone: newDriverNearestRelativePhone.trim() || undefined,
           licenseNumber: newDriverPrintProfile.driverLicenseNumber?.trim() || undefined,
           passportNumber: newDriverPassportNumber.trim() || undefined,
-          printProfile: newDriverPrintProfile,
+          printProfile: {...newDriverPrintProfile,relativeContact:newDriverNearestRelativePhone||undefined},
           companyName: newRecordCompanyName.trim() || undefined,
           weeklyDayOff: newDriverWeeklyDayOff || undefined,
           managerId: newDriverManagerId || undefined,
@@ -535,7 +535,7 @@ export function ContractsPage() {
 
     if(editingIntake&&(resolvedDriverId!==editingIntake.driverId||resolvedCarId!==editingIntake.carId)){setFormMessage("В этом договоре можно исправить данные выбранных водителя и автомобиля. Для другой выдачи создайте новый договор.");return;}
     const createdContract = await (editingIntake ? (input:Parameters<typeof createContract.mutate>[0])=>patchJson<ContractListItem,typeof input>(`contracts/${editingIntake.contractId}`,input) : createContract.mutate)({
-      driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined} : existingDriverPrintProfile,
+      driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined,relativeContact:newDriverNearestRelativePhone||undefined} : existingDriverPrintProfile,
       driverId: resolvedDriverId,
       carId: resolvedCarId,
       principalAmount: Number(principalAmount),
@@ -830,8 +830,8 @@ export function ContractsPage() {
                     {driverId ? <DriverPrintFields value={existingDriverPrintProfile} onChange={setExistingDriverPrintProfile} required includePassport includeRelative/> : null}</>
                 ) : (
                   <>
-                    <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e) => setNewDriverFirstName(e.target.value)} placeholder="Имя водителя" /></label>
-                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e) => setNewDriverLastName(e.target.value)} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>setNewDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
+                    <label className="field-group"><span>Имя водителя *</span><input required value={newDriverFirstName} onChange={(e)=>{setNewDriverFirstName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[newDriverLastName,e.target.value,newDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Имя водителя" /></label>
+                    <label className="field-group"><span>Фамилия водителя *</span><input required value={newDriverLastName} onChange={(e)=>{setNewDriverLastName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[e.target.value,newDriverFirstName,newDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Фамилия водителя" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={newDriverMiddleName} onChange={e=>{setNewDriverMiddleName(e.target.value);setNewDriverPrintProfile(current=>({...current,driverName:[newDriverLastName,newDriverFirstName,e.target.value].filter(Boolean).join(" ")}));}} placeholder="Отчество"/></label>
                     <label className="field-group"><span>Телефон водителя *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={newDriverPhone} onChange={(e) => setNewDriverPhone(e.target.value)} placeholder="Телефон водителя" /></label>
                     <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={newDriverPassportNumber} onChange={(e) => setNewDriverPassportNumber(e.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={newDriverPrintProfile} onChange={setNewDriverPrintProfile} required/>
                     <label className="field-group"><span>Телефон ближайшего родственника *</span><input required value={newDriverNearestRelativePhone} onChange={(e) => setNewDriverNearestRelativePhone(e.target.value)} placeholder="Телефон ближайшего родственника" /></label>

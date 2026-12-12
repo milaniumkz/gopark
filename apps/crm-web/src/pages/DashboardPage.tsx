@@ -830,7 +830,7 @@ export function DashboardPage() {
           nearestRelativePhone: quickDriverNearestRelativePhone || undefined,
           licenseNumber: quickDriverPrintProfile.driverLicenseNumber || undefined,
           passportNumber: quickDriverPassportNumber || undefined,
-          printProfile: quickDriverPrintProfile,
+          printProfile: {...quickDriverPrintProfile,relativeContact:quickDriverNearestRelativePhone||undefined},
           companyName: quickCompanyName || undefined,
           weeklyDayOff: quickDriverWeeklyDayOff || undefined,
           managerId: quickManagerId || undefined,
@@ -846,7 +846,7 @@ export function DashboardPage() {
         mileage: toOptionalNumber(quickMileage),
         },
         contract: {
-        driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined},
+        driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined,relativeContact:quickDriverNearestRelativePhone||undefined},
         principalAmount: Number(quickPrincipalAmount),
         financedAmount: Number(quickPrincipalAmount),
         installmentAmount: Number(quickDailyPayment),
@@ -1320,8 +1320,8 @@ export function DashboardPage() {
               <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label><ContractCreatorField/></div>
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
-                <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event) => setQuickDriverFirstName(event.target.value)} placeholder="Имя" /></label>
-                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event) => setQuickDriverLastName(event.target.value)} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>setQuickDriverMiddleName(e.target.value)} placeholder="Отчество"/></label>
+                <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event)=>{setQuickDriverFirstName(event.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[quickDriverLastName,event.target.value,quickDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Имя" /></label>
+                <label className="field-group"><span>Фамилия *</span><input required value={quickDriverLastName} onChange={(event)=>{setQuickDriverLastName(event.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[event.target.value,quickDriverFirstName,quickDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Фамилия" /></label><label className="field-group"><span>Отчество (при наличии)</span><input value={quickDriverMiddleName} onChange={e=>{setQuickDriverMiddleName(e.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[quickDriverLastName,quickDriverFirstName,e.target.value].filter(Boolean).join(" ")}));}} placeholder="Отчество"/></label>
                 <label className="field-group"><span>Телефон *</span><input required type="tel" minLength={9} maxLength={24} pattern={String.raw`\+?[\d\s\(\)\-\.]{9,24}`} value={quickDriverPhone} onChange={(event) => setQuickDriverPhone(event.target.value)} placeholder="Телефон" /></label>
                 <label className="field-group"><span>Телефон родственника *</span><input required value={quickDriverNearestRelativePhone} onChange={(event) => setQuickDriverNearestRelativePhone(event.target.value)} placeholder="Телефон родственника" /></label>
                 <label className="field-group"><span>Паспорт / ID: серия и номер *</span><input required value={quickDriverPassportNumber} onChange={(event) => setQuickDriverPassportNumber(event.target.value)} placeholder="Паспорт / ID: серия и номер" /></label><DriverPrintFields value={quickDriverPrintProfile} onChange={setQuickDriverPrintProfile} required/>
