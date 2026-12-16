@@ -1,4 +1,4 @@
-import { DateRangePicker } from "../ui/DateRangePicker";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { hasCrmAccess, hasCrmCapability } from "../lib/crm-access";
@@ -57,8 +57,7 @@ export function PaymentsPage() {
   const isActualPaymentsView = paymentsView === "actual";
   const initialPaymentDateFrom = searchParams.get("paymentDateFrom") ?? "";
   const initialPaymentDateTo = searchParams.get("paymentDateTo") ?? initialPaymentDateFrom;
-  const [paymentDateFrom, setPaymentDateFrom] = useState(initialPaymentDateFrom);
-  const [paymentDateTo, setPaymentDateTo] = useState(initialPaymentDateTo);
+  const [paymentDateFrom,paymentDateTo,setPaymentDateFrom,setPaymentDateTo]=usePagePeriod(initialPaymentDateFrom,initialPaymentDateTo);
   const [companyFilter, setCompanyFilter] = useState(searchParams.get("companyName") ?? session.companyName?.trim() ?? "all");
   const [providerFilter, setProviderFilter] = useState<"all" | string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | string>(searchParams.get("status") ?? "all");
@@ -297,6 +296,8 @@ export function PaymentsPage() {
     }
   }
 
+  useSectionExport("Платежи",payments);
+
   return (
     <section className="page-stack payments-page">
       <div className="hero-card">
@@ -332,7 +333,7 @@ export function PaymentsPage() {
               <option value="succeeded">Проведён</option>
               <option value="failed">Ошибка</option>
             </select>
-            <DateRangePicker from={paymentDateFrom} to={paymentDateTo} onChange={(from, to) => { setPaymentDateFrom(from); setPaymentDateTo(to); }} />
+
             {creditOnly ? (
               <button type="button" className="button-secondary" onClick={() => setCreditOnly(false)}>
                 Снять фильтр остатка

@@ -43,6 +43,7 @@ export interface TokenPair {
 }
 
 export interface UserAdminListItem {
+  createdAt?: string;
   id: string;
   login: string;
   role: UserRole;

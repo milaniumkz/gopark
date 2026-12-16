@@ -1,3 +1,4 @@
+import {OperationalStatusModule} from "./modules/operational-status/operational-status.module.js";
 import { VehicleCatalogModule } from "./modules/vehicle-catalog/vehicle-catalog.module.js";
 import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
@@ -33,6 +34,7 @@ import { SystemAuditInterceptor } from "./modules/audit/system-audit.interceptor
 
 @Module({
   imports: [
+    OperationalStatusModule,
     HealthModule,
     AuthModule,
     AuditModule,

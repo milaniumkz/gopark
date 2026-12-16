@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
@@ -8,7 +10,6 @@ import { saveContractIntake } from "../lib/contract-intake";
 import { ContractPrintDialog } from "../ui/ContractPrintDialog";
 import { validateFormFields, formValidationSummary, updateFormValidation, refreshFormValidation } from "../lib/form-validation";
 import { formatContractTerm } from "../lib/contract-term";
-import { DateRangePicker } from "../ui/DateRangePicker";
 import { Link } from "react-router-dom";
 import { useState, useRef } from "react";
 import { useEffect, useMemo } from "react";
@@ -335,8 +336,7 @@ export function DashboardPage() {
   const [quickEndDate, setQuickEndDate] = useState("");
   const [idleVehicleFilter, setIdleVehicleFilter] = useState<DashboardIdleVehicleFilter>("all");
   const paymentPeriodRange = getDashboardPeriodRange(period);
-  const [dashboardDateFrom, setDashboardDateFrom] = useState(paymentPeriodRange.startDate);
-  const [dashboardDateTo, setDashboardDateTo] = useState(paymentPeriodRange.endDate);
+  const [dashboardDateFrom,dashboardDateTo,setDashboardDateFrom,setDashboardDateTo]=usePagePeriod(paymentPeriodRange.startDate,paymentPeriodRange.endDate);
   const dashboardDateEnd = dashboardDateTo || dashboardDateFrom;
   const dashboardCompanyQuery = companyFilter !== "all" ? `&companyName=${encodeURIComponent(companyFilter)}` : "";
   const dashboardPeriodQuery = `paymentDateFrom=${encodeURIComponent(dashboardDateFrom)}&paymentDateTo=${encodeURIComponent(dashboardDateEnd)}${dashboardCompanyQuery}`;
@@ -1232,6 +1232,10 @@ export function DashboardPage() {
     }
   }
 
+  useSectionExport("Главная",paymentDueQueue);
+
+  usePeriodSelectionReset(()=>{setSelectedStatusRequestIds([]);setSelectedPayoutIds([]);});
+
   return (
     <section className="page-stack dashboard-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
@@ -1267,7 +1271,7 @@ export function DashboardPage() {
                 </option>
               ))}
             </select>
-            <DateRangePicker from={dashboardDateFrom} to={dashboardDateTo} onChange={(from, to) => { setDashboardDateFrom(from); setDashboardDateTo(to); }} />
+
             {canCreateCar && canCreateDriver ? (
               <button type="button" onClick={() => setIsQuickCreateOpen(true)}>
                 <DriversIcon width={16} height={16} />
@@ -1996,7 +2000,7 @@ export function DashboardPage() {
             <article className="panel">
               <div className="panel__title">
                 <WalletIcon width={18} height={18} />
-                <h3>Водители с просрочкой</h3>
+                <h3 data-overdue={true}>Водители с просрочкой</h3>
               </div>
               <AsyncState
                 loading={statusQueueLoading}
@@ -2012,7 +2016,7 @@ export function DashboardPage() {
                 <div className="summary-list">
                   {overdueQueue.map((item) => (
                     <div key={item.driverId}>
-                      <span>
+                      <span data-overdue={(item.overdueDebt??0)>0}>
                         {item.driverName} · {formatCurrency(item.overdueDebt)}
                       </span>
                       <strong>
@@ -2804,7 +2808,7 @@ export function DashboardPage() {
                       <span>
                         {item.contractNumber} · {driverMap.get(item.driverId) ?? "Водитель"}
                       </span>
-                      <strong>
+                      <strong data-overdue={isOverdue}>
                         {item.nextDueAmount ? formatCurrency(item.nextDueAmount) : "Сумма уточняется"} ·{" "}
                         {item.nextDueDate
                           ? isOverdue

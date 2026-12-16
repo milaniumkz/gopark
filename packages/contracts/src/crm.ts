@@ -79,6 +79,7 @@ export interface DriverRiskStatusChangeItem {
 }
 
 export interface VehicleListItem {
+  createdAt?: string;
   printProfile?: import("./vehicle-print-profile.js").VehiclePrintProfile;
   incidentComment?: string | null;
   id: string;

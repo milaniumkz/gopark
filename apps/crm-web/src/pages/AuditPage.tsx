@@ -1,3 +1,4 @@
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { Link } from "react-router-dom";
 import { useApiQuery } from "../hooks/useApiQuery";
 import { AsyncState } from "../ui/AsyncState";
@@ -233,7 +234,7 @@ export function AuditPage() {
   const [entityFilter, setEntityFilter] = useState<"all" | string>("all");
   const [query, setQuery] = useState("");
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
-  const api = useApiQuery<AuditLogItem[]>("audit/logs");
+  const api = useSectionQuery<AuditLogItem[]>("audit/logs","createdAt");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
@@ -314,6 +315,8 @@ export function AuditPage() {
       ]),
     );
   }
+
+  useSectionExport("События",logs);
 
   return (
     <section className="page-stack audit-page">

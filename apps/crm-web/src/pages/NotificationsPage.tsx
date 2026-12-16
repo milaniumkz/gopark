@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { hasCrmAccess } from "../lib/crm-access";
@@ -22,7 +24,7 @@ export function NotificationsPage() {
   const [isRetrying, setIsRetrying] = useState(false);
   const [retryMessage, setRetryMessage] = useState<string | null>(null);
   const [retryError, setRetryError] = useState<string | null>(null);
-  const api = useApiQuery<NotificationListItem[]>("notifications");
+  const api = useSectionQuery<NotificationListItem[]>("notifications","createdAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
@@ -124,6 +126,10 @@ export function NotificationsPage() {
       ]),
     );
   }
+
+  useSectionExport("Уведомления",notifications);
+
+  usePeriodSelectionReset(()=>{setSelectedNotificationIds([]);});
 
   return (
     <section className="page-stack notifications-page">

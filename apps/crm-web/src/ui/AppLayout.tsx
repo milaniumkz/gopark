@@ -1,3 +1,4 @@
+import {SectionPeriodProvider,SectionPeriodTools} from "./SectionPeriod";
 import { CrmPageGuide } from "./CrmPageGuide";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { crmNavigationItems, hasCrmAccess } from "../lib/crm-access";
@@ -295,10 +296,10 @@ export function AppLayout() {
             Меню
           </button>
         ) : null}
-        <main className="page" ref={pageRef}>
-          <CrmPageGuide routeKey={activeItem.key} title={activeItem.label}/>
+        <SectionPeriodProvider scope={activeItem.key}><main className="page" ref={pageRef}>
+          <div className="section-top-tools"><CrmPageGuide routeKey={activeItem.key} title={activeItem.label}/><SectionPeriodTools title={activeItem.label} enabled={!["settings","vehicle-catalog"].includes(activeItem.key)}/></div>
           <Outlet />
-        </main>
+        </main></SectionPeriodProvider>
       </div>
     </div>
   );

@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { useApiQuery } from "../hooks/useApiQuery";
@@ -99,7 +101,7 @@ export function UsersPage() {
   const [activeAdminForm, setActiveAdminForm] = useState<
     "none" | "bulk" | "create"
   >("none");
-  const api = useApiQuery<UserAdminListItem[]>("users");
+  const api = useSectionQuery<UserAdminListItem[]>("users","createdAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const settingsApi = useApiQuery<SettingsOverview>("settings/overview");
   const createUser = useApiMutation<
@@ -559,6 +561,10 @@ export function UsersPage() {
       setBulkSaving(false);
     }
   }
+
+  useSectionExport("Пользователи",users);
+
+  usePeriodSelectionReset(()=>{setSelectedUserIds([]);});
 
   return (
     <section className="page-stack users-page">

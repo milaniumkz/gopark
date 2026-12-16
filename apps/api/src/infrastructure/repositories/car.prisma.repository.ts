@@ -103,6 +103,7 @@ export class CarPrismaRepository implements CarRepository {
           model: true,
           companyName: true,
           contractPrintProfile: true,
+          createdAt: true,
           productionYear: true,
           mileage: true,
           osagoStartDate: true,
@@ -121,7 +122,6 @@ export class CarPrismaRepository implements CarRepository {
           targetSalePrice: true,
           managerId: true,
           status: true,
-          createdAt: true,
           updatedAt: true,
           assignments: {
             orderBy: { startedAt: "desc" },
@@ -151,6 +151,7 @@ export class CarPrismaRepository implements CarRepository {
 
         return {
           id: car.id,
+          createdAt: car.createdAt?.toISOString(),
           plateNumber: car.plateNumber,
           vin: car.vin,
           make: car.make,
@@ -202,6 +203,7 @@ export class CarPrismaRepository implements CarRepository {
           model: true,
           companyName: true,
           contractPrintProfile: true,
+          createdAt: true,
           productionYear: true,
           mileage: true,
           osagoStartDate: true,
@@ -220,7 +222,6 @@ export class CarPrismaRepository implements CarRepository {
           targetSalePrice: true,
           managerId: true,
           status: true,
-          createdAt: true,
           updatedAt: true,
           assignments: {
             orderBy: { startedAt: "desc" },
@@ -257,6 +258,7 @@ export class CarPrismaRepository implements CarRepository {
       const contract = car.contracts[0] ?? null;
       return {
         id: car.id,
+          createdAt: car.createdAt?.toISOString(),
         plateNumber: car.plateNumber,
         vin: car.vin,
         make: car.make,
@@ -376,6 +378,7 @@ export class CarPrismaRepository implements CarRepository {
 
       return {
         id: car.id,
+          createdAt: car.createdAt?.toISOString(),
         plateNumber: car.plateNumber,
         vin: car.vin,
         make: car.make,
@@ -453,6 +456,7 @@ export class CarPrismaRepository implements CarRepository {
           model: true,
           companyName: true,
           contractPrintProfile: true,
+          createdAt: true,
           productionYear: true,
           mileage: true,
           osagoStartDate: true,
@@ -513,6 +517,7 @@ export class CarPrismaRepository implements CarRepository {
           model: true,
           companyName: true,
           contractPrintProfile: true,
+          createdAt: true,
           productionYear: true,
           mileage: true,
           osagoStartDate: true,
@@ -583,6 +588,7 @@ export class CarPrismaRepository implements CarRepository {
 
       return {
         id: car.id,
+          createdAt: car.createdAt?.toISOString(),
         plateNumber: car.plateNumber,
         vin: car.vin,
         make: car.make,

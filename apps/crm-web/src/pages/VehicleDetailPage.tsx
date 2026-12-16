@@ -1,3 +1,6 @@
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
+import {inSectionPeriod} from "../lib/section-period";
+import {AdminReturnToWork} from "../ui/AdminReturnToWork";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
 import { useEffect, useState } from "react";
@@ -33,6 +36,7 @@ function getContractStatusLabel(status: string): string {
 }
 
 export function VehicleDetailPage() {
+  const [historyFrom,historyTo]=usePagePeriod();
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
   const { carId } = useParams<{ carId: string }>();
@@ -71,7 +75,7 @@ export function VehicleDetailPage() {
   const vehicleContracts = [...(contractsApi.data ?? [])]
     .filter((item) => item.carId === api.data?.id)
     .sort((left, right) => (right.startDate ?? "").localeCompare(left.startDate ?? "") || right.contractNumber.localeCompare(left.contractNumber));
-  const vehicleContractIds = new Set(vehicleContracts.map((item) => item.id));
+  const vehicleContractIds = new Set(vehicleContracts.filter(row=>inSectionPeriod(row.startDate,{from:historyFrom,to:historyTo})).map((item) => item.id));
   const vehicleIncidents = (incidentsApi.data ?? []).filter((item) => item.carId === api.data?.id);
   const allVehiclePayments = (paymentsApi.data ?? []).filter((item) => vehicleContractIds.has(item.contractId));
   const vehiclePayments = allVehiclePayments.filter((item) => item.contractId === activeContract?.id);
@@ -226,9 +230,12 @@ export function VehicleDetailPage() {
     }
   }
 
+  useSectionExport("История договоров",vehicleContracts.filter(row=>inSectionPeriod(row.startDate,{from:historyFrom,to:historyTo})));
+
   return (
     <>
     <section className={`page-stack vehicle-detail-page vehicle-detail-page--parkpro vehicle-detail-tab-${activeVehicleTab}`}>
+      {api.data?.id?<AdminReturnToWork kind="cars" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),driversApi.refetch()]);}}/>:null}
       <div className="hero-card hero-card--dashboard vehicle-detail-hero">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -331,6 +338,8 @@ export function VehicleDetailPage() {
             <button
               key={tab}
               type="button"
+              role="tab"
+              aria-selected={activeVehicleTab===tab}
               className={activeVehicleTab === tab ? "detail-card-tab detail-card-tab--active vehicle-card-tab vehicle-card-tab--active" : "detail-card-tab vehicle-card-tab"}
               onClick={() => setActiveVehicleTab(tab as typeof activeVehicleTab)}
             >
@@ -460,7 +469,7 @@ export function VehicleDetailPage() {
               {activeContract?.nextDueDate ? (
                 <div className="detail-list__item">
                   <strong>Ближайшее обязательство</strong>
-                  <p>
+                  <p data-overdue={hasOverdueContractDue}>
                     {formatCurrency(activeContract.nextDueAmount ?? 0)} {hasOverdueContractDue ? "· просрочено с" : "· до"} {formatDateOnly(activeContract.nextDueDate)}
                   </p>
                 </div>
@@ -552,7 +561,7 @@ export function VehicleDetailPage() {
               }
             >
               <div className="summary-list">
-                {vehicleContracts.map((contract) => {
+                {vehicleContracts.filter(row=>inSectionPeriod(row.startDate,{from:historyFrom,to:historyTo})).map((contract) => {
                   const contractPayments = allVehiclePayments.filter((payment) => payment.contractId === contract.id);
                   const paidAmount = contractPayments.reduce((sum, payment) => sum + payment.appliedAmount, 0);
                   const driverName = driverMap.get(contract.driverId) ?? "Водитель не найден";

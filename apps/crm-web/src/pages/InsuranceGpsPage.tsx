@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { DriverListItem, ManagerIncidentItem, VehicleListItem } from "@gopark/contracts";
@@ -120,7 +122,7 @@ export function InsuranceGpsPage() {
   const [searchParams] = useSearchParams();
   const { session } = useAuth();
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
-  const incidentsApi = useApiQuery<ManagerIncidentItem[]>("incidents");
+  const incidentsApi = useSectionQuery<ManagerIncidentItem[]>("incidents","occurredAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
@@ -471,6 +473,10 @@ export function InsuranceGpsPage() {
       {endDate && status !== "missing" ? ` · ${formatDateOnly(endDate)}` : ""}
     </span>
   );
+
+  useSectionExport("Страховка и ТО",rows);
+
+  usePeriodSelectionReset(()=>{setSelectedIncidentIds([]);});
 
   return (
     <section className="page-stack insurance-to-page">

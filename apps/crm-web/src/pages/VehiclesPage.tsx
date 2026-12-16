@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
 import { formatContractTerm } from "../lib/contract-term";
@@ -215,7 +217,7 @@ export function VehiclesPage() {
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
   const vinInputRef = useRef<HTMLInputElement | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
-  const api = useApiQuery<VehicleListItem[]>("cars");
+  const api = useSectionQuery<VehicleListItem[]>("cars","createdAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
@@ -322,7 +324,7 @@ export function VehiclesPage() {
   const vehicleTemplateOptions = useMemo(() => {
     const templates = new Map<string, VehicleListItem>();
 
-    for (const vehicle of api.data ?? []) {
+    for (const vehicle of api.allData ?? []) {
       if (!vehicle.make && !vehicle.model) {
         continue;
       }
@@ -355,7 +357,7 @@ export function VehiclesPage() {
     return [...templates.entries()]
       .map(([label, vehicle]) => ({ label, vehicle }))
       .sort((left, right) => left.label.localeCompare(right.label));
-  }, [api.data]);
+  }, [api.allData]);
   const contractByCarId = new Map((contractsApi.data ?? []).map((item) => [item.carId, item]));
   const paidByContractId = useMemo(() => {
     const map = new Map<string, number>();
@@ -861,6 +863,10 @@ export function VehiclesPage() {
     }
   }
 
+  useSectionExport("Автомобили",rows);
+
+  usePeriodSelectionReset(()=>{setSelectedVehicleIds([]);});
+
   return (
     <section className="page-stack vehicles-page">
       <div className="hero-card hero-card--dashboard">
@@ -1239,7 +1245,7 @@ export function VehiclesPage() {
                               <span>
                                 {contract ? `Долг по договору ${formatCurrency(contract.currentDebt)}` : "Договор пока не привязан"}
                               </span>
-                              <span title={nextDueText}>{nextDueText}</span>
+                              <span data-overdue={nextDueText.includes("просроч")} title={nextDueText}>{nextDueText}</span>
                             </div>
                           </td>
                           <td>

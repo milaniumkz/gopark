@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import type { DriverCreditWriteoffResult, DriverListItem, OutboxEventItem } from "@gopark/contracts";
@@ -50,7 +52,7 @@ function toNullableString(value: unknown): string | null {
 export function WriteoffsPage() {
   const { session } = useAuth();
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
-  const outboxApi = useApiQuery<OutboxEventItem[]>("outbox");
+  const outboxApi = useSectionQuery<OutboxEventItem[]>("outbox","createdAt");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
   const writeOffCredit = useApiMutation<
     DriverCreditWriteoffResult,
@@ -239,6 +241,10 @@ export function WriteoffsPage() {
       setBulkSaving(false);
     }
   }
+
+  useSectionExport("Списания",writeoffRows);
+
+  usePeriodSelectionReset(()=>{setSelectedDriverIds([]);});
 
   return (
     <section className="page-stack writeoffs-page">

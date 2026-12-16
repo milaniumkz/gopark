@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
 import type {VehiclePrintProfile} from "@gopark/contracts";
@@ -193,7 +195,7 @@ export function ContractsPage() {
   const contractNumberInputRef = useRef<HTMLInputElement | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
 
-  const api = useApiQuery<ContractListItem[]>("contracts");
+  const api = useSectionQuery<ContractListItem[]>("contracts","startDate");
   const drivers = useApiQuery<DriverListItem[]>("drivers");
   const cars = useApiQuery<VehicleListItem[]>("cars");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
@@ -256,8 +258,8 @@ export function ContractsPage() {
   const canOpenFinancialOps = hasCrmAccess(session.requestUserRole, "financial-ops");
   const canOpenDriverDetail = hasCrmAccess(session.requestUserRole, "driver-detail");
   const canOpenVehicleDetail = hasCrmAccess(session.requestUserRole, "vehicle-detail");
-  const contracts = useMemo(() => api.data ?? [], [api.data]);
-  const activeContracts = useMemo(() => contracts.filter((item) => item.status === "active"), [contracts]);
+  const contracts = useMemo(() => api.allData ?? [], [api.allData]);
+  const activeContracts = useMemo(() => (api.data??[]).filter((item) => item.status === "active"), [api.data]);
   const availableDrivers = useMemo(() => drivers.data ?? [], [drivers.data]);
   const availableCars = useMemo(() => cars.data ?? [], [cars.data]);
   const companies = useMemo(() => settingsApi.data?.companies ?? [], [settingsApi.data?.companies]);
@@ -287,7 +289,7 @@ export function ContractsPage() {
   const carCompanyMap = useMemo(() => new Map(availableCars.map((item) => [item.id, item.companyName ?? ""])), [availableCars]);
   const filteredContracts = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase();
-    return contracts.filter((item) => {
+    return (api.data??[]).filter((item) => {
       const driverLabel = driverMap.get(item.driverId) ?? "";
       const companyLabel = driverCompanyMap.get(item.driverId) || carCompanyMap.get(item.carId) || "";
       const matchesQuery =
@@ -304,7 +306,7 @@ export function ContractsPage() {
       const matchesCompany = companyFilter === "all" ? true : companyLabel === companyFilter;
       return matchesQuery && matchesStatus && matchesCompany;
     });
-  }, [carCompanyMap, companyFilter, contracts, driverCompanyMap, driverMap, query, statusFilter]);
+  }, [api.data,carCompanyMap, companyFilter, contracts, driverCompanyMap, driverMap, query, statusFilter]);
   const activeCount = activeContracts.length;
   const financedTotal = activeContracts.reduce((sum, item) => sum + item.financedAmount, 0);
   const installmentTotal = activeContracts.reduce((sum, item) => sum + item.installmentAmount, 0);
@@ -720,6 +722,10 @@ export function ContractsPage() {
       setActionContractId(null);
     }
   }
+
+  useSectionExport("Договоры",filteredContracts);
+
+  usePeriodSelectionReset(()=>{setSelectedContractIds([]);});
 
   return (
     <section className="page-stack contracts-page">

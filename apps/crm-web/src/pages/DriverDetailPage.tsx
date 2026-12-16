@@ -1,3 +1,7 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
+import {inSectionPeriod} from "../lib/section-period";
+import {AdminReturnToWork} from "../ui/AdminReturnToWork";
 import { formatLicenseExperience } from "../lib/driver-license";
 import { getLocalDateOnly } from "../lib/utils";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
@@ -130,6 +134,7 @@ function getInclusiveDayCount(startDate?: string | null, endDate?: string | null
 }
 
 export function DriverDetailPage() {
+  const [historyFrom,historyTo]=usePagePeriod();
   const { session } = useAuth();
   const { driverId } = useParams<{ driverId: string }>();
   const [statusRequestMessage, setStatusRequestMessage] = useState<string | null>(null);
@@ -671,9 +676,14 @@ export function DriverDetailPage() {
     ]);
   }
 
+  useSectionExport("Платежи водителя",driverPayments.filter(row=>inSectionPeriod(row.createdAt,{from:historyFrom,to:historyTo})));
+
+  usePeriodSelectionReset(()=>{setSelectedPayoutIds([]);setSelectedStatusRequestIds([]);});
+
   return (
     <>
     <section className={`page-stack driver-detail-page driver-detail-page--dispatcher driver-detail-tab-${activeCardTab}`}>
+      {api.data?.id?<AdminReturnToWork kind="drivers" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),vehiclesApi.refetch(),statusRequestsApi.refetch(),debtApi.refetch(),profileApi.refetch(),paymentScheduleApi.refetch()]);}}/>:null}
       <div className="hero-card hero-card--dashboard driver-dispatch-hero">
         <div className="hero-card__main">
           <div className="hero-card__eyebrow">
@@ -754,6 +764,7 @@ export function DriverDetailPage() {
             icon={<CarIcon width={18} height={18} />}
             to={api.data?.assignedCarId && hasCrmAccess(session.requestUserRole, "vehicle-detail") ? `/vehicles/${api.data.assignedCarId}` : undefined}
           />
+          <StatCard title="Общая просрочка" value={debtApi.loading?"Загрузка…":debtApi.error?"Не удалось загрузить":formatCurrency(debtApi.data?.overdueDebt??0)} subtitle="По действующему договору" tone="orange" icon={<FinanceIcon width={18} height={18}/>}/>
           <StatCard
             title={isTerminatedDisplay ? "Просроченный долг" : "Текущий долг"}
             value={formatCurrency(isTerminatedDisplay ? displayContract?.currentDebt ?? 0 : api.data?.currentDebt ?? 0)}
@@ -840,7 +851,7 @@ export function DriverDetailPage() {
                   <div><span>Дата расторжения</span><strong>{formatDateOnly(displayContractEndedAt)}</strong></div>
                   <div><span>Сколько ездил</span><strong>{displayContractOwnershipDays ? `${displayContractOwnershipDays} дн.` : "Не посчитано"}</strong></div>
                   <div><span>Оплачено за владение</span><strong>{formatCurrency(displayContractPaid)}</strong></div>
-                  <div><span>Просроченный долг</span><strong>{formatCurrency(displayContract?.currentDebt ?? 0)}</strong></div>
+                  <div><span data-overdue={true}>Просроченный долг</span><strong>{formatCurrency(displayContract?.currentDebt ?? 0)}</strong></div>
                 </>
               ) : null}
               <div><span>Автомобиль</span><strong>{assignedCarLabel}</strong></div>
@@ -1028,7 +1039,7 @@ export function DriverDetailPage() {
             <div className="detail-list">
               <div className="detail-list__item">
                 <strong>Покрытие обязательств</strong>
-                <p>
+                <p data-overdue={true}>
                   {isTerminatedDisplay
                     ? `Договор расторгнут. Оплачено за владение: ${formatCurrency(displayContractPaid)}. Просроченный долг: ${formatCurrency(displayContract?.currentDebt ?? 0)}.`
                     : hasActiveFinanceProfile
@@ -1274,7 +1285,7 @@ export function DriverDetailPage() {
                   <span>
                     {item.title} · договор {item.contract.contractNumber}
                   </span>
-                  <strong>
+                  <strong data-overdue={(item.overdueDebt??0)>0}>
                     {item.periodStart ? formatDateOnly(item.periodStart) : "Дата начала не указана"}
                     {" — "}
                     {item.periodEnd ? formatDateOnly(item.periodEnd) : "сейчас"}
@@ -1282,7 +1293,7 @@ export function DriverDetailPage() {
                     {formatCurrency(item.overdueDebt)}
                   </strong>
                   {item.contract.overdueSinceDate || item.contract.overdueUntilDate ? (
-                    <p>
+                    <p data-overdue={true}>
                       Период просрочки: {item.contract.overdueSinceDate ? formatDateOnly(item.contract.overdueSinceDate) : "не указан"}
                       {" — "}
                       {item.contract.overdueUntilDate ? formatDateOnly(item.contract.overdueUntilDate) : "не указан"}
@@ -1317,7 +1328,7 @@ export function DriverDetailPage() {
               {driverContracts.map((item) => (
                 <div key={`history-contract-${item.id}`}>
                   <span>Договор {item.contractNumber} · {formatDateOnly(item.startDate)}</span>
-                  <strong>
+                  <strong data-overdue={(item.overdueDebt??0)>0}>
                     {getStatusLabel(item.status)} · просрочка {formatCurrency(item.overdueDebt ?? 0)}
                   </strong>
                   <div className="toolbar">
@@ -1451,7 +1462,7 @@ export function DriverDetailPage() {
               }
             >
               <div className="summary-list">
-                {driverPayments.map((item) => (
+                {driverPayments.filter(row=>inSectionPeriod(row.createdAt,{from:historyFrom,to:historyTo})).map((item) => (
                   <div key={item.id}>
                     <span>
                       {formatDateTime(item.createdAt)} · {getPaymentProviderLabel(item.provider)}

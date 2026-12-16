@@ -657,3 +657,58 @@ paths:
       responses:
         "201":
           description: Ledger entry created
+
+  /api/operational-status/cars/{id}/return-to-work:
+    post:
+      tags: [Cars]
+      summary: Return a car and its assigned driver to work (owner or admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        "201":
+          description: Statuses synchronized, active restrictions archived and change audited
+        "400":
+          description: Missing or invalid reason
+        "403":
+          description: Role or company scope does not allow this action
+        "404":
+          description: Car not found
+  /api/operational-status/drivers/{id}/return-to-work:
+    post:
+      tags: [Drivers]
+      summary: Return a driver and their assigned car to work (owner or admin)
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: {type: string, format: uuid}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        "201":
+          description: Statuses synchronized, active restrictions archived and change audited
+        "400":
+          description: Missing or invalid reason
+        "403":
+          description: Role or company scope does not allow this action
+        "404":
+          description: Driver not found

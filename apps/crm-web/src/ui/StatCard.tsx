@@ -28,7 +28,7 @@ export function StatCard({ title, value, subtitle, tone = "blue", icon, meta, to
 
   if (to) {
     return (
-      <Link className={`metric-card metric-card--${tone} metric-card--link${className ? ` ${className}` : ""}`} to={to}>
+      <Link data-overdue={/просроч/i.test(title)} className={`metric-card metric-card--${tone} metric-card--link${className ? ` ${className}` : ""}`} to={to}>
         {content}
       </Link>
     );
@@ -36,14 +36,14 @@ export function StatCard({ title, value, subtitle, tone = "blue", icon, meta, to
 
   if (onClick) {
     return (
-      <button type="button" className={`metric-card metric-card--${tone} metric-card--link metric-card--button${className ? ` ${className}` : ""}`} onClick={onClick}>
+      <button data-overdue={/просроч/i.test(title)} type="button" className={`metric-card metric-card--${tone} metric-card--link metric-card--button${className ? ` ${className}` : ""}`} onClick={onClick}>
         {content}
       </button>
     );
   }
 
   return (
-    <article className={`metric-card metric-card--${tone}${className ? ` ${className}` : ""}`}>
+    <article data-overdue={/просроч/i.test(title)} className={`metric-card metric-card--${tone}${className ? ` ${className}` : ""}`}>
       {content}
     </article>
   );

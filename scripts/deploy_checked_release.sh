@@ -15,7 +15,7 @@ else
   PREVIOUS_DIR="$CONFIG_DIR"
 fi
 # Confirm the existing services are healthy before touching anything.
-curl --retry 2 --retry-delay 2 -fsS http://127.0.0.1:3000/api/health > /tmp/gopark-predeploy-health.json
+curl --connect-timeout 5 --max-time 15 --retry 2 --retry-delay 2 -fsS http://127.0.0.1:3000/api/health > /tmp/gopark-predeploy-health.json
 test -s "$ARCHIVE"
 test -f "$CONFIG_DIR/.env"
 test -d "$CONFIG_DIR/secrets"
@@ -102,7 +102,7 @@ done
 [ "$(docker inspect --format '{{.State.Running}}' gopark-worker)" = true ]
 # Exercise the generated Prisma client and history column without exposing customer data.
 docker exec gopark-api node -e 'const {PrismaClient}=require("./apps/api/node_modules/@prisma/client");const p=new PrismaClient();p.incident.findFirst({select:{statusHistory:true}}).then(()=>console.log("Incident history database read OK")).catch(()=>{console.error("Incident history database read failed");process.exitCode=1}).finally(()=>p.$disconnect())'
-curl -fsS http://127.0.0.1:3000/ > /dev/null
+curl --connect-timeout 5 --max-time 15 -fsS http://127.0.0.1:3000/ > /dev/null
 # Commit the active-release pointer only after all checks pass.
 ln -sfn "$RELEASE_DIR" "$BASE/gopark-current"
 printf '%s\n' "$SHA" > "$BASE/gopark-current-sha"

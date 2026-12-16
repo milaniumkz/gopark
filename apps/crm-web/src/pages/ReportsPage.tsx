@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { fetchJson, patchJson, postJson } from "../lib/api";
@@ -123,6 +125,7 @@ function getDriverRiskStatusLabel(status: string | null | undefined): string {
 }
 
 export function ReportsPage() {
+  const [dateFrom,dateTo]=usePagePeriod();
   const { session } = useAuth();
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
   const [recentStatusRequests, setRecentStatusRequests] = useState<ReportsRecentStatusRequestItem[]>([]);
@@ -140,18 +143,18 @@ export function ReportsPage() {
   const [pendingIncidentActionId, setPendingIncidentActionId] = useState<string | null>(null);
   const [reportSearch, setReportSearch] = useState("");
   const [selectedReportId, setSelectedReportId] = useState("overview");
-  const api = useApiQuery<ReportsOverview>("reports/overview");
+  const api = useApiQuery<ReportsOverview>(`reports/overview?from=${encodeURIComponent(dateFrom)}&to=${encodeURIComponent(dateTo)}`);
   const driversApi = useApiQuery<ManagerAssignedDriverItem[]>("mobile/manager/drivers");
   const crmDriversApi = useApiQuery<DriverListItem[]>("drivers");
-  const riskStatusChangesApi = useApiQuery<DriverRiskStatusChangeItem[]>("drivers/risk-status-changes");
+  const riskStatusChangesApi = useSectionQuery<DriverRiskStatusChangeItem[]>("drivers/risk-status-changes","changedAt");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
-  const paymentsApi = useApiQuery<PaymentListItem[]>("payments");
-  const payoutsApi = useApiQuery<PayoutListItem[]>("payouts");
-  const incidentsApi = useApiQuery<ManagerIncidentItem[]>("incidents");
-  const notificationsApi = useApiQuery<NotificationListItem[]>("notifications");
-  const outboxApi = useApiQuery<OutboxReportItem[]>("outbox");
-  const ledgerApi = useApiQuery<LedgerEntry[]>("ledger/entries");
+  const paymentsApi = useSectionQuery<PaymentListItem[]>("payments","createdAt");
+  const payoutsApi = useSectionQuery<PayoutListItem[]>("payouts","createdAt");
+  const incidentsApi = useSectionQuery<ManagerIncidentItem[]>("incidents","occurredAt");
+  const notificationsApi = useSectionQuery<NotificationListItem[]>("notifications","createdAt");
+  const outboxApi = useSectionQuery<OutboxReportItem[]>("outbox","createdAt");
+  const ledgerApi = useSectionQuery<LedgerEntry[]>("ledger/entries","postedAt");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
   const canApprovePayout = hasCrmCapability(session.requestUserRole, "approve-payout");
@@ -801,6 +804,11 @@ export function ReportsPage() {
     );
   }
 
+  useSectionExport("Итоги отчёта",api.data?[api.data]:[]);
+  useSectionExport(selectedReport.title,selectedReport.rows.map(row=>Object.fromEntries(selectedReport.headers.map((header,index)=>[header,row[index]??""]))));
+
+  usePeriodSelectionReset(()=>{setSelectedPayoutIds([]);setSelectedStatusRequestIds([]);});
+
   return (
     <section className="page-stack reports-page">
       <div className="hero-card">
@@ -908,8 +916,8 @@ export function ReportsPage() {
             <p className="metric-card__sub">Доля закрытых обязательств</p>
           </Link>
           <Link className="metric-card metric-card--link" to="/drivers">
-            <span>Просроченный долг</span>
-            <strong>{formatCurrency(api.data?.overdueDebtTotal ?? 0)}</strong>
+            <span data-overdue={true}>Просроченный долг</span>
+            <strong data-overdue={(api.data?.overdueDebtTotal??0)>0}>{formatCurrency(api.data?.overdueDebtTotal ?? 0)}</strong>
             <p className="metric-card__sub">Текущий портфель долга</p>
           </Link>
           <Link className="metric-card metric-card--link" to="/payouts">
@@ -1019,7 +1027,7 @@ export function ReportsPage() {
         </article>
         <div className="table-grid">
           <article className="panel">
-            <h3>Лидеры по просрочке</h3>
+            <h3 data-overdue={true}>Лидеры по просрочке</h3>
             <AsyncState
               loading={driversApi.loading}
               error={driversApi.error}
@@ -1034,7 +1042,7 @@ export function ReportsPage() {
               <div className="summary-list">
                 {topOverdueDrivers.map((item) => (
                   <div key={item.id}>
-                    <span>{item.fullName} · {formatCurrency(item.overdueDebt)}</span>
+                    <span data-overdue={(item.overdueDebt??0)>0}>{item.fullName} · {formatCurrency(item.overdueDebt)}</span>
                     <strong>
                       {item.contractId ? (
                         <Link
@@ -1130,7 +1138,7 @@ export function ReportsPage() {
                     {(() => {
                       const isOverdue = Boolean(item.nextPaymentDate) && item.nextPaymentAmount > 0 && new Date(item.nextPaymentDate!).getTime() < Date.now();
                       return (
-                    <span>
+                    <span data-overdue={isOverdue}>
                       {item.fullName} · {formatCurrency(item.nextPaymentAmount)}{" "}
                       {isOverdue
                         ? "просрочено с"
@@ -1213,7 +1221,7 @@ export function ReportsPage() {
                     {(() => {
                       const isOverdue = Boolean(item.nextDueDate) && (item.currentDebt ?? 0) > 0 && new Date(item.nextDueDate!).getTime() < Date.now();
                       return (
-                    <span>
+                    <span data-overdue={isOverdue}>
                       {item.contractNumber} · {formatCurrency(item.nextDueAmount ?? 0)}{" "}
                       {isOverdue
                         ? "просрочено с"
@@ -1615,7 +1623,7 @@ export function ReportsPage() {
                 {offlineDrivers.map((item) => (
                   <div key={item.id}>
                     <span>{item.fullName} · {item.phone}</span>
-                    <strong>
+                    <strong data-overdue={(item.overdueDebt??0)>0}>
                       {getStatusLabel(item.status)}
                       {item.overdueDebt > 0 ? ` · просрочка ${formatCurrency(item.overdueDebt)}` : ""}
                     </strong>
