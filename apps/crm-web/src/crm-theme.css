@@ -273,3 +273,9 @@
 .crm-theme .vehicle-detail-page .vehicle-tab-panel--history .summary-list > div { grid-template-columns: minmax(0,1fr); align-items:start; }
 .crm-theme .vehicle-detail-page .vehicle-tab-panel--history .summary-list strong { text-align:left; }
 .crm-theme .vehicle-detail-page .summary-list span { flex-shrink:1; }
+
+/* Vehicle tabs keep their titles and counters visually distinct. */
+.crm-theme .vehicle-card-tabs { display:flex; flex-wrap:wrap; gap:10px; }
+.crm-theme .vehicle-card-tabs [role="tab"] { flex:1 1 160px; display:inline-flex; align-items:center; justify-content:center; gap:14px; min-height:46px; padding:12px 20px; white-space:normal; }
+.crm-theme .vehicle-card-tabs [role="tab"] small { flex-shrink:0; margin:0; min-width:26px; padding:3px 8px; text-align:center; }
+@media(max-width:600px){.crm-theme .vehicle-card-tabs [role="tab"]{flex-basis:135px;padding:10px 14px;}}

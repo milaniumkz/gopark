@@ -167,7 +167,7 @@ export function ContractDetailPage() {
     if (end) setEditEndDate(end);
   }, [api.data, driverRecord, editFinancedAmount, editInstallmentAmount, editStartDate]);
 
-  async function handleSaveContract(): Promise<void> {
+  async function handleSaveContract(printAfterSave=false): Promise<void> {
     if (!api.data?.id) {
       return;
     }
@@ -191,6 +191,7 @@ export function ContractDetailPage() {
       driverFieldsDirty.current=false;
       await Promise.all([api.refetch(),driversApi.refetch()]);
       setContractMessage("Карточка договора обновлена. Документы можно открыть и распечатать снова.");
+      if(printAfterSave)setPrintContractId(api.data.id);
     } catch (error) {
       setContractMessage(error instanceof Error ? error.message : "Не удалось обновить договор.");
     } finally {
@@ -443,6 +444,7 @@ export function ContractDetailPage() {
                   <button disabled={contractSaving} onClick={() => void handleSaveContract()}>
                     {contractSaving ? "Сохраняем..." : "Сохранить договор"}
                   </button>
+                  <button type="button" disabled={contractSaving} onClick={()=>void handleSaveContract(true)}>Сохранить и распечатать</button>
                 </div>
                 {contractMessage ? <div className="panel-note">{contractMessage}</div> : null}
               </div>
