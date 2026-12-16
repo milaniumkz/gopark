@@ -41,6 +41,12 @@ jobs:
         run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - name: Pack checked commit
         run: tar --exclude='.git' -czf /tmp/gopark-release.tgz .
+      - name: Build checked production images on runner
+        env:
+          SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          docker build -f apps/api/Dockerfile -t "gopark-api:$SHA" .
+          docker build -f apps/crm-web/Dockerfile -t "gopark-crm-web:$SHA" .
       - name: Configure SSH
         run: |
           mkdir -p ~/.ssh
@@ -52,9 +58,15 @@ jobs:
           SHA: ${{ steps.rev.outputs.sha }}
         run: |
           scp -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -i ~/.ssh/id_ed25519 -P "${{ secrets.PROD_SSH_PORT }}" /tmp/gopark-release.tgz "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}:/tmp/gopark-release-$SHA.tgz"
+      - name: Transfer checked images without server registry access
+        env:
+          SHA: ${{ steps.rev.outputs.sha }}
+        run: |
+          set -o pipefail
+          docker save "gopark-api:$SHA" "gopark-crm-web:$SHA" | gzip -1 | ssh -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -i ~/.ssh/id_ed25519 -p "${{ secrets.PROD_SSH_PORT }}" "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}" 'set -o pipefail; gzip -dc | docker load'
       - name: Deploy checked commit
         env:
           SHA: ${{ steps.rev.outputs.sha }}
         run: |
           scp -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -i ~/.ssh/id_ed25519 -P "${{ secrets.PROD_SSH_PORT }}" scripts/deploy_checked_release.sh "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}:/tmp/gopark-deploy-$SHA.sh"
-          ssh -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -i ~/.ssh/id_ed25519 -p "${{ secrets.PROD_SSH_PORT }}" "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}" "SHA='$SHA' bash /tmp/gopark-deploy-$SHA.sh"
+          ssh -o ConnectTimeout=20 -o ServerAliveInterval=15 -o ServerAliveCountMax=4 -i ~/.ssh/id_ed25519 -p "${{ secrets.PROD_SSH_PORT }}" "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}" "SHA='$SHA' PREBUILT_IMAGES=1 bash /tmp/gopark-deploy-$SHA.sh"

@@ -56,7 +56,29 @@ done
 printf 'services:\n  api:\n    image: gopark-api:%s\n  worker:\n    image: gopark-api:%s\n  api-migrate:\n    image: gopark-api:%s\n  crm-web:\n    image: gopark-crm-web:%s\n' "$SHA" "$SHA" "$SHA" "$SHA" > "$RELEASE_DIR/release-images.yml"
 cd "$RELEASE_DIR"
 compose=(docker compose -p gopark --env-file "$CONFIG_DIR/.env" -f docker-compose.server.yml -f release-images.yml)
-"${compose[@]}" build api crm-web
+if [ "${PREBUILT_IMAGES:-0}" = 1 ]; then
+  docker image inspect "gopark-api:$SHA" "gopark-crm-web:$SHA" > /dev/null
+  # Restore existing public downloads/web clients locally; no customer files leave
+  # the server. This temporary container has no network or persistent volumes.
+  assets_container="gopark-release-assets-$SHA"
+  docker create --name "$assets_container" --network none --entrypoint sh "gopark-crm-web:$SHA" -c 'find /usr/share/nginx/html -type d -exec chmod 755 {} + && find /usr/share/nginx/html -type f -exec chmod 644 {} +' > /dev/null
+  trap 'docker rm -f "$assets_container" > /dev/null 2>&1 || true' EXIT
+  for pair in 'apps/driver-app/build/web:driver' 'apps/manager-app/build/web:manager' 'apk:apk'; do
+    source_path=${pair%:*}
+    target_path=${pair#*:}
+    if [ -d "$RELEASE_DIR/$source_path" ]; then docker cp "$RELEASE_DIR/$source_path/." "$assets_container:/usr/share/nginx/html/$target_path/"; fi
+  done
+  for artifact in gopark-manager.apk gopark-driver.apk manager-download.html gopark-manager.zip gopark-driver.zip driver-download.html brigadir-vse-ekrany.pdf brigadir-screenshots.zip brigadir-screens.html brigadir-new-design; do
+    if [ -e "$RELEASE_DIR/$artifact" ]; then docker cp "$RELEASE_DIR/$artifact" "$assets_container:/usr/share/nginx/html/"; fi
+  done
+  docker start --attach "$assets_container"
+  [ "$(docker inspect --format '{{.State.ExitCode}}' "$assets_container")" = 0 ]
+  docker commit "$assets_container" "gopark-crm-web:$SHA" > /dev/null
+  docker rm "$assets_container" > /dev/null
+  trap - EXIT
+else
+  "${compose[@]}" build api crm-web
+fi
 # Build stages can exhaust a small server disk even when images finish building.
 # Reclaim only unused build cache before starting the application or migrations.
 available_kb=$(df -Pk "$BASE" | awk 'NR==2 {print $4}')
