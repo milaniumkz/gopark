@@ -1,3 +1,4 @@
+import {ContractPrintBody} from "./contract-print-body.decorator.js";
 import type { ContractPrintEditableFields } from "@gopark/contracts";
 import { ContractPrintService } from "./contract-print.service.js";
 import { Body, Controller, ForbiddenException, NotFoundException, StreamableFile, Get, Param, Patch, Post } from "@nestjs/common";
@@ -94,7 +95,7 @@ export class ContractsController {
 
   @Post(":contractId/print")
   @Roles("owner", "admin", "finance", "manager")
-  async print(@Param("contractId") id: string, @Body() input: ContractPrintEditableFields, @CurrentUser() user: RequestUser | null) {
+  async print(@Param("contractId") id: string, @ContractPrintBody() input: ContractPrintEditableFields, @CurrentUser() user: RequestUser | null) {
     await assertSeniorManagerOperationalWrite(this.userRepository,user);
     if (!await this.getContract(id,user)) throw new NotFoundException("Договор не найден");
     const pdf=await this.printing.saveAndRender(id,input,user);
