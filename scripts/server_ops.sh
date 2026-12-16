@@ -16,7 +16,10 @@ case "$OPERATION" in
     uptime
     free -m
     df -h "$BASE"
-    ps -eo pid,comm,etime,pcpu,pmem --sort=-pcpu | head -16
+    ps -eo pid,ppid,comm,etime,pcpu,stat | awk 'NR==1 || $3 ~ /docker|build|node|pnpm|apt|curl|tar|gzip|bash|ssh|flock/ {print}'
+    if [ -n "${ROLLBACK_SHA:-}" ]; then
+      if [ -d "$BASE/gopark-releases/$ROLLBACK_SHA" ]; then echo "Release directory exists"; else echo "Release directory not created"; fi
+    fi
     docker ps --format '{{.Names}} {{.Status}}'
     ;;
 
