@@ -1,4 +1,4 @@
-import { DateRangePicker } from "../ui/DateRangePicker";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import "./parts-design-v2.css";
 import { useEffect, useMemo, useState } from "react";
 import type { VehicleListItem } from "@gopark/contracts";
@@ -107,8 +107,7 @@ function parseOptionalNumber(value: string): number | undefined {
 export function PartsPage() {
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom,dateTo,setDateFrom,setDateTo]=usePagePeriod("","");
   const api = useApiQuery<PartsOverview>(
     `parts?${new URLSearchParams({ ...(dateFrom ? { from: dateFrom } : {}), ...(dateTo ? { to: dateTo } : {}) })}`,
   );
@@ -399,6 +398,9 @@ export function PartsPage() {
     );
   }
 
+  useSectionExport("Движение запчастей",movements);
+  useSectionExport("Остатки запчастей",filteredParts);
+
   return (
     <section className="page-stack parts-page parts-design-v2">
       <div className="hero-card">
@@ -501,14 +503,7 @@ export function PartsPage() {
       <article className="panel">
         <h3>Статистика движений запчастей</h3>
         <div className="toolbar">
-          <DateRangePicker
-            from={dateFrom}
-            to={dateTo}
-            onChange={(from, to) => {
-              setDateFrom(from);
-              setDateTo(to);
-            }}
-          />
+
           <select
             aria-label="Фильтр заказчика"
             value={companyFilter}

@@ -866,6 +866,7 @@ export class UserPrismaRepository implements UserRepository {
         orderBy: { createdAt: "asc" },
         select: {
           id: true,
+          createdAt: true,
           email: true,
           phone: true,
           companyName: true,
@@ -889,6 +890,7 @@ export class UserPrismaRepository implements UserRepository {
 
       return users.map((item: any) => ({
         id: item.id,
+        createdAt: item.createdAt?.toISOString(),
         login: item.email ?? item.phone ?? item.id,
         role: item.role,
         customRoleKey: item.customRoleKey ?? null,
@@ -991,6 +993,7 @@ export class UserPrismaRepository implements UserRepository {
         },
         select: {
           id: true,
+          createdAt: true,
           email: true,
           phone: true,
           companyName: true,
@@ -1070,6 +1073,7 @@ export class UserPrismaRepository implements UserRepository {
         where: buildRequestPrincipalWhere(requestUserId, role),
         select: {
           id: true,
+          createdAt: true,
           email: true,
           phone: true,
           companyName: true,

@@ -180,6 +180,7 @@ export function hasCrmAccess(
     return false;
   }
 
+  if(role==="admin"&&!customRoleKey?.trim())return true;
   const accessKey = customRoleKey?.trim() || role;
   const customRoutes = roleAccess?.[accessKey];
   if (Array.isArray(customRoutes)) {

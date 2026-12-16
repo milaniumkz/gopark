@@ -1,3 +1,5 @@
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
+import {inSectionPeriod} from "../lib/section-period";
 import { contractPrintDraftKey, contractPrintDraftChanges } from "../lib/contract-print-draft";
 import { useRef } from "react";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
@@ -42,6 +44,7 @@ function formatObligationBreakdown(item: ContractDetail["schedule"][number]): st
 }
 
 export function ContractDetailPage() {
+  const [historyFrom,historyTo]=usePagePeriod();
   const [editDriverPrintProfile, setEditDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { session } = useAuth();
@@ -252,6 +255,8 @@ export function ContractDetailPage() {
       setContractSaving(false);
     }
   }
+
+  useSectionExport("График договора",(api.data?.schedule??[]).filter(row=>inSectionPeriod(row.dueDate,{from:historyFrom,to:historyTo})));
 
   return (
     <section className="page-stack contract-detail-page">
@@ -621,7 +626,7 @@ export function ContractDetailPage() {
 
                   return (
                     <div key={item.id}>
-                      <span>
+                      <span data-overdue={isOverdue}>
                         {isOverdue ? "Просрочено с" : "До"} {formatDateOnly(item.deferredUntil ?? item.dueDate)} · {formatCurrency(item.amount)}
                       </span>
                       {breakdown ? <span>{breakdown}</span> : null}

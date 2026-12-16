@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { hasCrmCapability } from "../lib/crm-access";
@@ -98,7 +100,7 @@ export function OutboxPage() {
   const [processError, setProcessError] = useState<string | null>(null);
   const [isProcessing, setIsProcessing] = useState(false);
   const [isRetrying, setIsRetrying] = useState(false);
-  const api = useApiQuery<OutboxEvent[]>("outbox");
+  const api = useSectionQuery<OutboxEvent[]>("outbox","createdAt");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
@@ -214,6 +216,10 @@ export function OutboxPage() {
       ]),
     );
   }
+
+  useSectionExport("Очередь событий",events);
+
+  usePeriodSelectionReset(()=>{setSelectedEventIds([]);});
 
   return (
     <section className="page-stack outbox-page">

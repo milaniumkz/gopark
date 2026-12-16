@@ -1,4 +1,4 @@
-import { DateRangePicker } from "../ui/DateRangePicker";
+import {usePagePeriod,useSectionWorkbook} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import type {
@@ -238,8 +238,7 @@ function ServiceWorkshopPage({
   const [kind, setKind] = useState("all");
   const [managerFilter, setManagerFilter] = useState("");
   const [carFilter, setCarFilter] = useState("");
-  const [from, setFrom] = useState("");
-  const [to, setTo] = useState("");
+  const [from,to,setFrom,setTo]=usePagePeriod("","");
   const [payer, setPayer] = useState("all");
   const detailRef = useRef<HTMLElement>(null);
   const dispatchRef = useRef<HTMLElement>(null);
@@ -1058,7 +1057,7 @@ function ServiceWorkshopPage({
   const knownFault = guilty + innocent;
   const percent = (n: number) =>
     knownFault ? `${((n / knownFault) * 100).toFixed(1)}%` : "—";
-  async function exportExcel() {
+  async function exportExcel(returnBook=false) {
     if (from && to && from > to) {
       setMessage("Дата «с» должна быть не позже даты «по»");
       return;
@@ -1322,6 +1321,7 @@ function ServiceWorkshopPage({
         x.utils.aoa_to_sheet(expenseRows),
         "Расходы",
       );
+      if(returnBook)return book;
       x.writeFile(
         book,
         `gopark-sto-${shop}-${from || "all"}-${to || "all"}.xlsx`,
@@ -1541,6 +1541,8 @@ function ServiceWorkshopPage({
     );
   };
   const error = incidents.error || cars.error || drivers.error;
+  useSectionWorkbook(workshopLabels[shop],()=>exportExcel(true));
+
   return (
     <section
       className={`page-stack service-page sto-department sto-department--${shop}`}
@@ -1689,14 +1691,7 @@ function ServiceWorkshopPage({
             </p>
           )}
           <div className="sto-period">
-            <DateRangePicker
-              from={from}
-              to={to}
-              onChange={(from, to) => {
-                setFrom(from);
-                setTo(to);
-              }}
-            />
+
             <span className={`sto-profit-mode sto-profit-mode--${shop}`}>
               {shop === "main" ? "30% · автоматически" : "Прибыль · вручную"}
             </span>

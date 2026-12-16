@@ -1,3 +1,4 @@
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { hasCrmAccess } from "../lib/crm-access";
@@ -15,7 +16,7 @@ export function LedgerPage() {
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
   const [typeFilter, setTypeFilter] = useState<"all" | string>("all");
   const [query, setQuery] = useState("");
-  const api = useApiQuery<LedgerEntry[]>("ledger/entries");
+  const api = useSectionQuery<LedgerEntry[]>("ledger/entries","postedAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
   const payoutsApi = useApiQuery<PayoutListItem[]>("payouts");
@@ -120,6 +121,8 @@ export function LedgerPage() {
       ]),
     );
   }
+
+  useSectionExport("Движение средств",entries);
 
   return (
     <section className="page-stack ledger-page">

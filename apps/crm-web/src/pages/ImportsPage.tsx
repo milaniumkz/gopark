@@ -1,3 +1,6 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
+import {inSectionPeriod} from "../lib/section-period";
 import { useMemo, useState } from "react";
 import type { ChangeEvent } from "react";
 import * as XLSX from "xlsx";
@@ -583,6 +586,7 @@ function markDuplicates(
 }
 
 export function ImportsPage() {
+  const [dateFrom,dateTo]=usePagePeriod();
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const carsApi = useApiQuery<VehicleListItem[]>("cars");
   const incidentsApi = useApiQuery<ManagerIncidentItem[]>("incidents");
@@ -605,6 +609,8 @@ export function ImportsPage() {
   const unresolvedCarCount = previewRows.filter((item) => isIncidentImportRow(item) && !item.payload.carId).length;
   const totalAmount = previewRows.reduce((sum, item) => sum + ("amount" in item.payload ? item.payload.amount ?? 0 : 0), 0);
   const visiblePreviewRows = previewRows.filter((row) => {
+    const payload=row.payload as unknown as Record<string,unknown>;
+    if(!inSectionPeriod(payload.occurredAt??payload.createdAt??payload.paidAt??payload.dueDate??payload.date,{from:dateFrom,to:dateTo}))return false;
     if (previewFilter === "duplicates") {
       return row.isDuplicate;
     }
@@ -759,6 +765,10 @@ export function ImportsPage() {
       setImporting(false);
     }
   }
+
+  useSectionExport("Предпросмотр импорта",visiblePreviewRows.map(row=>row.payload));
+
+  usePeriodSelectionReset(()=>{setSelectedRowIndexes([]);});
 
   return (
     <section className="page-stack imports-page">

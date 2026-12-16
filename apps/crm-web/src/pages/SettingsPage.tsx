@@ -513,7 +513,9 @@ export function SettingsPage() {
                             <label key={`${role.key}-${block.key}`} className="checkbox-row">
                               <input
                                 type="checkbox"
-                                checked={roleAccess.includes(block.key)}
+                                checked={role.key==="admin"||roleAccess.includes(block.key)}
+                                disabled={role.key==="admin"}
+                                title={role.key==="admin"?"Администратор имеет полный доступ ко всем разделам":undefined}
                                 onChange={() => toggleRoleBlock(role.key, block.key)}
                               />
                               <span>{block.label}</span>

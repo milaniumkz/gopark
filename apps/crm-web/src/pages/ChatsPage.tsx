@@ -1,3 +1,5 @@
+import {inSectionPeriod} from "../lib/section-period";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type {
   ChatMessageItem,
@@ -14,6 +16,7 @@ import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { formatShortId } from "../lib/utils";
 
 export function ChatsPage() {
+  const [dateFrom,dateTo]=usePagePeriod();
   const threadsApi = useApiQuery<ChatThreadItem[]>("chats");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const [selectedThreadId, setSelectedThreadId] = useState<string | null>(null);
@@ -218,6 +221,8 @@ export function ChatsPage() {
     }
   }
 
+  useSectionExport("Сообщения",selectedThread?selectedThread.messages.filter(message=>inSectionPeriod(message.createdAt,{from:dateFrom,to:dateTo})):filteredThreads.filter(thread=>inSectionPeriod(thread.lastMessageAt,{from:dateFrom,to:dateTo})));
+
   return (
     <section className="page-stack chats-page">
       <div className="hero-card">
@@ -293,7 +298,7 @@ export function ChatsPage() {
                       const box = messagesRef.current;
                       if (box && box.scrollHeight - box.clientHeight - box.scrollTop <= 8) setNewMessages(false);
                     }}>
-                      {selectedThread.messages.map((message) => (
+                      {selectedThread.messages.filter(message=>inSectionPeriod(message.createdAt,{from:dateFrom,to:dateTo})).map((message) => (
                         <div
                           key={message.id}
                           className={`chat-message${message.senderRole === "driver" ? " chat-message--incoming" : " chat-message--outgoing"}`}

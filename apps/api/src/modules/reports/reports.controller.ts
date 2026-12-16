@@ -1,4 +1,4 @@
-import { Controller, Get } from "@nestjs/common";
+import { Controller, Get, Query } from "@nestjs/common";
 import type { ReportsOverview } from "@gopark/contracts";
 import { Roles } from "../rbac/roles.decorator.js";
 import { ReportsService } from "./reports.service.js";
@@ -12,7 +12,7 @@ export class ReportsController {
 
   @Get("overview")
   @Roles("owner", "admin", "finance", "auditor")
-  overview(@CurrentUser() currentUser: RequestUser | null): Promise<ReportsOverview> {
-    return this.reportsService.getOverview(getScopedCompanyName(currentUser));
+  overview(@CurrentUser() currentUser: RequestUser | null,@Query("from")from?:string,@Query("to")to?:string): Promise<ReportsOverview> {
+    return this.reportsService.getOverview(getScopedCompanyName(currentUser),from,to);
   }
 }

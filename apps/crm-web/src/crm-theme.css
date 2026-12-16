@@ -279,3 +279,9 @@
 .crm-theme .vehicle-card-tabs [role="tab"] { flex:1 1 160px; display:inline-flex; align-items:center; justify-content:center; gap:14px; min-height:46px; padding:12px 20px; white-space:normal; }
 .crm-theme .vehicle-card-tabs [role="tab"] small { flex-shrink:0; margin:0; min-width:26px; padding:3px 8px; text-align:center; }
 @media(max-width:600px){.crm-theme .vehicle-card-tabs [role="tab"]{flex-basis:135px;padding:10px 14px;}}
+
+.crm-theme .section-top-tools{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;flex-wrap:wrap;}.crm-theme .section-top-tools .crm-page-guide{flex:1 1 320px;}.crm-theme .section-period-tools{display:flex;align-items:center;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin-left:auto;}.crm-theme .section-period-tools small{flex-basis:100%;color:var(--text);text-align:right;}
+.crm-theme .overdue-text,.crm-theme .overdue-text *{color:#b91c1c!important;font-weight:700;}
+@media(max-width:600px){.crm-theme .section-period-tools{width:100%;justify-content:space-between;}.crm-theme .section-period-tools button{min-height:42px;}}
+
+.crm-theme [data-overdue="true"],.crm-theme [data-overdue="true"] *,.crm-theme span[data-overdue="true"]+strong{color:#b91c1c!important;}.crm-theme [data-overdue="true"]{font-weight:700;}.crm-theme .payment-calendar__day--overdue,.crm-theme .calendar-day--overdue{color:#b91c1c!important;}

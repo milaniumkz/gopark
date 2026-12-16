@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { DriverListItem, ManagerIncidentItem, UserAdminListItem, VehicleListItem } from "@gopark/contracts";
@@ -50,7 +52,7 @@ export function InspectionPage() {
   const [searchParams] = useSearchParams();
   const { session } = useAuth();
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
-  const incidentsApi = useApiQuery<ManagerIncidentItem[]>("incidents");
+  const incidentsApi = useSectionQuery<ManagerIncidentItem[]>("incidents","occurredAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");
@@ -310,6 +312,10 @@ export function InspectionPage() {
       ]),
     );
   }
+
+  useSectionExport("Осмотры",inspectionRows);
+
+  usePeriodSelectionReset(()=>{setSelectedIncidentIds([]);});
 
   return (
     <section className="page-stack inspections-page">

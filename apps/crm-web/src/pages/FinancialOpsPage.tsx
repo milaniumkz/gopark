@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { hasCrmCapability } from "../lib/crm-access";
@@ -110,9 +112,9 @@ export function FinancialOpsPage() {
   const payoffAmountInputRef = useRef<HTMLInputElement | null>(null);
   const creditAmountInputRef = useRef<HTMLInputElement | null>(null);
   const lastPresetKeyRef = useRef<string | null>(null);
-  const payments = useApiQuery<PaymentListItem[]>("payments");
-  const payouts = useApiQuery<PayoutListItem[]>("payouts");
-  const ledger = useApiQuery<LedgerEntry[]>("ledger/entries");
+  const payments = useSectionQuery<PaymentListItem[]>("payments","createdAt");
+  const payouts = useSectionQuery<PayoutListItem[]>("payouts","createdAt");
+  const ledger = useSectionQuery<LedgerEntry[]>("ledger/entries","postedAt");
   const drivers = useApiQuery<DriverListItem[]>("drivers");
   const contracts = useApiQuery<ContractListItem[]>("contracts");
   const settingsApi = useApiQuery<{ companies: string[] }>("settings/overview");
@@ -717,6 +719,14 @@ export function FinancialOpsPage() {
       setBulkPayoutActionLoading(false);
     }
   }
+
+  useSectionExport("Платежи",paymentRows);
+
+  useSectionExport("Выплаты",payoutRows);
+
+  useSectionExport("Переплаты",creditRows);
+
+  usePeriodSelectionReset(()=>{setSelectedPayoutIds([]);});
 
   return (
     <section className="page-stack financial-ops-page">

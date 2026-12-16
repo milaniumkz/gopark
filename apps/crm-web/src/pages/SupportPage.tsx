@@ -1,4 +1,5 @@
-import { DateRangePicker } from "../ui/DateRangePicker";
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type {
@@ -68,8 +69,7 @@ export function SupportPage() {
   const [theme, setTheme] = useState(initialTheme);
   const [status, setStatus] = useState("all");
   const [managerId, setManagerId] = useState("all");
-  const [dateFrom, setDateFrom] = useState("");
-  const [dateTo, setDateTo] = useState("");
+  const [dateFrom,dateTo,setDateFrom,setDateTo]=usePagePeriod("","");
   const [rows, setRows] = useState<SupportRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -279,6 +279,10 @@ export function SupportPage() {
     }
   }
 
+  useSectionExport("Обращения",filteredRows);
+
+  usePeriodSelectionReset(()=>{setSelectedRequestIds([]);});
+
   return (
     <section className="page-stack support-page">
       <div className="hero-card">
@@ -404,7 +408,7 @@ export function SupportPage() {
               </option>
             ))}
           </select>
-          <DateRangePicker from={dateFrom} to={dateTo} onChange={(from, to) => { setDateFrom(from); setDateTo(to); }} />
+
         </div>
       </article>
 

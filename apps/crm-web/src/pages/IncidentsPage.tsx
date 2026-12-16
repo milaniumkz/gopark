@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { patchJson } from "../lib/api";
@@ -63,7 +65,7 @@ export function IncidentsPage() {
   const [searchParams] = useSearchParams();
   const { session } = useAuth();
   const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
-  const api = useApiQuery<ManagerIncidentItem[]>("incidents");
+  const api = useSectionQuery<ManagerIncidentItem[]>("incidents","occurredAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");
   const contractsApi = useApiQuery<ContractListItem[]>("contracts");
@@ -546,6 +548,10 @@ export function IncidentsPage() {
       setFormMessage(error instanceof Error ? error.message : "Не удалось отправить кейс в архив.");
     }
   }
+
+  useSectionExport("Инциденты",filteredIncidents);
+
+  usePeriodSelectionReset(()=>{setSelectedIncidentIds([]);});
 
   return (
     <>

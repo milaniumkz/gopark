@@ -1,3 +1,5 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { hasCrmCapability, hasCrmAccess } from "../lib/crm-access";
@@ -23,7 +25,7 @@ export function PayoutsPage() {
   const [isApprovingId, setIsApprovingId] = useState<string | null>(null);
   const [selectedPayoutIds, setSelectedPayoutIds] = useState<string[]>([]);
   const [bulkApproving, setBulkApproving] = useState(false);
-  const api = useApiQuery<PayoutListItem[]>("payouts");
+  const api = useSectionQuery<PayoutListItem[]>("payouts","createdAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const effectiveDriversApi = useApiQuery<ManagerAssignedDriverItem[]>("mobile/manager/drivers");
   const usersApi = useApiQuery<UserAdminListItem[]>("users");
@@ -187,6 +189,10 @@ export function PayoutsPage() {
       ]),
     );
   }
+
+  useSectionExport("Выплаты",payouts);
+
+  usePeriodSelectionReset(()=>{setSelectedPayoutIds([]);});
 
   return (
     <section className="page-stack payouts-page">

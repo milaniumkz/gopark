@@ -1,8 +1,9 @@
+import {usePeriodSelectionReset} from "../ui/SectionPeriod";
+import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import type { DriverPrintProfile } from "@gopark/contracts";
 import { DriverPrintFields } from "../ui/DriverPrintFields";
 import { validateFormFields, updateFormValidation } from "../lib/form-validation";
 import { matchesDriverSearch } from "./driver-search";
-import { DateRangePicker } from "../ui/DateRangePicker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, Outlet, useSearchParams } from "react-router-dom";
 import { formatCurrency, formatDateOnly, getStatusLabel, getStatusTone } from "../lib/utils";
@@ -88,8 +89,7 @@ export function DriversPage() {
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState(searchParams.get("status") ?? defaultDriverStatusFilter);
   const [managerFilter, setManagerFilter] = useState(searchParams.get("managerId") ?? "all");
-  const [dueDateFrom, setDueDateFrom] = useState(searchParams.get("dueDateFrom") ?? "");
-  const [dueDateTo, setDueDateTo] = useState(searchParams.get("dueDateTo") ?? searchParams.get("dueDateFrom") ?? "");
+  const [dueDateFrom,dueDateTo,setDueDateFrom,setDueDateTo]=usePagePeriod(searchParams.get("dueDateFrom") ?? "",searchParams.get("dueDateTo") ?? searchParams.get("dueDateFrom") ?? "");
   const [firstName, setFirstName] = useState("");
   const [lastName, setLastName] = useState("");
   const [phone, setPhone] = useState("");
@@ -214,6 +214,7 @@ export function DriversPage() {
             status: effectiveDriver?.status ?? driver.status,
             creditBalance: effectiveDriver?.creditBalance ?? driver.creditBalance,
             activeContractId: effectiveDriver?.contractId ?? driver.activeContractId,
+            totalOverdueDebt: effectiveDriver?.overdueDebt ?? 0,
             overdueDebt: dueDateFrom || dueDateTo ? effectiveDriver?.overduePeriodAmount ?? 0 : effectiveDriver?.overdueDebt ?? 0,
             duePeriodAmount: effectiveDriver?.duePeriodAmount ?? 0,
             yandexBalance: effectiveDriver?.yandexBalance ?? 0,
@@ -491,6 +492,10 @@ export function DriversPage() {
     }
   }
 
+  useSectionExport("Водители",financeLoading||financeError?[]:rows);
+
+  usePeriodSelectionReset(()=>{setSelectedDriverIds([]);});
+
   return (
     <section className="page-stack drivers-page">
       <div className="hero-card hero-card--dashboard">
@@ -547,7 +552,7 @@ export function DriversPage() {
           className={`hero-inline-metric hero-inline-metric--button${status === "overdue" ? " hero-inline-metric--active" : ""}`}
           onClick={() => setStatus("overdue")}
         >
-          <span>Просрочка</span>
+          <span data-overdue={true}>Просрочка</span>
           <strong>{overdueDrivers}</strong>
           <p>Долг открыт</p>
         </button>
@@ -663,11 +668,11 @@ export function DriversPage() {
               <div className="debt-manager-panel">
                 {financeLoading ? <p role="status">Загрузка сумм…</p> : null}
                 {financeError ? <div role="alert"><p>{financeError}</p><button type="button" onClick={() => setFinanceRetry((value) => value + 1)}>Повторить загрузку сумм</button></div> : null}
-                <DateRangePicker from={dueDateFrom} to={dueDateTo} onChange={(from, to) => { setDueDateFrom(from); setDueDateTo(to); }} />
-                <p className="panel-note">{status === "overdue" ? "Непогашенные платежи выбранного периода, просроченные на сегодня." : "Непогашенные платежи выбранного периода."}</p>
+
+                <p className="panel-note" data-overdue={true}>{status === "overdue" ? "Непогашенные платежи выбранного периода, просроченные на сегодня." : "Непогашенные платежи выбранного периода."}</p>
                 <div className="panel__title">
                   <FinanceIcon width={18} height={18} />
-                  <h3>{status === "overdue" ? "Просрочка по бригадирам" : "К оплате сегодня по бригадирам"}</h3>
+                  <h3 data-overdue={true}>{status === "overdue" ? "Просрочка по бригадирам" : "К оплате сегодня по бригадирам"}</h3>
                 </div>
                 {!financeError && !financeLoading ? <div className="debt-manager-strip">
                   <button
@@ -898,7 +903,8 @@ export function DriversPage() {
                       <td>
                         <div className="amount-stack">
                           <strong>{driver.activeContractId ? (contractMap.get(driver.activeContractId) ?? "Договор привязан") : "Нет активного договора"}</strong>
-                          <span>
+                          <span data-overdue={driver.totalOverdueDebt>0}>Общая просрочка: {financeLoading?"Загрузка…":financeError?"Не удалось загрузить":formatCurrency(driver.totalOverdueDebt)}</span>
+                          <span data-overdue={driver.overdueDebt>0}>
                             {driver.overdueDebt > 0
                               ? `Просрочка ${formatCurrency(driver.overdueDebt)}`
                               : `Баланс ${formatCurrency(driver.yandexBalance)}`}
@@ -993,7 +999,7 @@ export function DriversPage() {
                 <h3>Под наблюдением</h3>
               </div>
               <div className="summary-list">
-                <button type="button" className="summary-list__button" onClick={() => setStatus("overdue")}><span>С просрочкой</span><strong>{overdueDrivers}</strong></button>
+                <button type="button" className="summary-list__button" onClick={() => setStatus("overdue")}><span data-overdue={true}>С просрочкой</span><strong>{overdueDrivers}</strong></button>
                 <button type="button" className="summary-list__button" onClick={() => setStatus("accident")}><span>ДТП</span><strong>{accidentDrivers}</strong></button>
                 <button type="button" className="summary-list__button" onClick={() => setStatus("force_majeure")}><span>Форс-мажор</span><strong>{forceMajeureDrivers}</strong></button>
                 <button type="button" className="summary-list__button" onClick={() => setStatus("idle")}><span>Простой</span><strong>{idleDrivers}</strong></button>
