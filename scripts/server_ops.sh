@@ -12,6 +12,14 @@ compose() {
 }
 
 case "$OPERATION" in
+  build-diagnostic)
+    uptime
+    free -m
+    df -h "$BASE"
+    ps -eo pid,comm,etime,pcpu,pmem --sort=-pcpu | head -16
+    docker ps --format '{{.Names}} {{.Status}}'
+    ;;
+
   disk-diagnostic)
     df -h "$BASE"
     df -i "$BASE"
