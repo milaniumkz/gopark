@@ -73,7 +73,10 @@ if [ "${PREBUILT_IMAGES:-0}" = 1 ]; then
   done
   docker start --attach "$assets_container"
   [ "$(docker inspect --format '{{.State.ExitCode}}' "$assets_container")" = 0 ]
-  docker commit "$assets_container" "gopark-crm-web:$SHA" > /dev/null
+  # docker commit otherwise inherits the temporary chmod command/entrypoint.
+  runtime_entrypoint=$(docker image inspect --format '{{json .Config.Entrypoint}}' "gopark-crm-web:$SHA")
+  runtime_command=$(docker image inspect --format '{{json .Config.Cmd}}' "gopark-crm-web:$SHA")
+  docker commit --change "ENTRYPOINT $runtime_entrypoint" --change "CMD $runtime_command" "$assets_container" "gopark-crm-web:$SHA" > /dev/null
   docker rm "$assets_container" > /dev/null
   trap - EXIT
 else
