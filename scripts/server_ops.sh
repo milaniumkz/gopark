@@ -12,6 +12,37 @@ compose() {
 }
 
 case "$OPERATION" in
+  publish-editor-training)
+    # Append only the requested, synthetic tutorial; no app/config/database switch.
+    exec 9>/tmp/gopark-production-deploy.lock
+    flock -n 9
+    archive=/tmp/gopark-editor-training-20261217.tgz
+    echo 'a0ee722b3b06d58afc82366806f875cfd46a70fe3d59bd6cfcc9ebbb28a4f217  /tmp/gopark-editor-training-20261217.tgz' | sha256sum -c -
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health > /dev/null
+    site="$APP_DIR/apk/editor-guide-20261217"
+    test ! -e "$site"
+    python3 - "$archive" "$site" <<'TRAININGPY'
+import tarfile,sys
+from pathlib import Path
+archive,site=Path(sys.argv[1]),Path(sys.argv[2])
+allowed={'index.html','video.mp4','guide.pdf','guide.html','guide.md','poster.jpg','captions.vtt'}
+with tarfile.open(archive,'r:gz') as tar:
+ members=tar.getmembers()
+ assert len(members)==len(allowed) and {m.name for m in members}==allowed and all(m.isfile() for m in members)
+ site.mkdir(parents=True,exist_ok=False)
+ for member in members:
+  data=tar.extractfile(member).read();(site/member.name).write_bytes(data);(site/member.name).chmod(0o644)
+site.chmod(0o755)
+TRAININGPY
+    docker exec gopark-crm-web mkdir -p /usr/share/nginx/html/apk
+    docker cp "$site" gopark-crm-web:/usr/share/nginx/html/apk/
+    docker exec gopark-crm-web sh -c 'find /usr/share/nginx/html/apk/editor-guide-20261217 -type d -exec chmod 755 {} +; find /usr/share/nginx/html/apk/editor-guide-20261217 -type f -exec chmod 644 {} +'
+    docker exec gopark-crm-web sha256sum /usr/share/nginx/html/apk/editor-guide-20261217/video.mp4
+    curl --max-time 15 -fsSI http://127.0.0.1:3000/apk/editor-guide-20261217/video.mp4
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health > /dev/null
+    rm "$archive"
+    echo 'Training media published; CRM kept running.'
+    ;;
   disk-diagnostic)
     df -h "$BASE"
     df -i "$BASE"
