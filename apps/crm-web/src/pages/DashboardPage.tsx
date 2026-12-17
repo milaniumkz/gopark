@@ -1361,7 +1361,7 @@ export function DashboardPage() {
                   {quickModelOptions.map((item) => <option key={item} value={item} />)}
                 </datalist>
                 <label className="field-group"><span>Год выпуска</span><input value={quickProductionYear} onChange={(event) => setQuickProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
-                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile} preserveInitial={!!editingIntake}/>
+                  <VehicleTechnicalFields make={quickMake} model={quickModel} year={quickProductionYear} vin={quickVin} value={quickCarPrintProfile} onChange={setQuickCarPrintProfile} preserveInitial={!!editingIntake}/>
 
                 <label className="field-group"><span>Пробег</span><input value={quickMileage} onChange={(event) => setQuickMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                 <label className="field-group"><span>Компания</span><select value={quickCompanyName} onChange={(event) => setQuickCompanyName(event.target.value)}>

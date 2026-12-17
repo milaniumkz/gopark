@@ -1,6 +1,8 @@
+import {VehicleCatalogService} from "../vehicle-catalog/vehicle-catalog.service.js";
+import {vehicleCatalogTechnicalDefaults,VEHICLE_TECHNICAL_FIELDS} from "@gopark/contracts";
 import { assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { ContractPrintProfilesService } from "./contract-print-profiles.service.js";
-import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy, Optional, ServiceUnavailableException } from "@nestjs/common";
 import { completeContractPrintTemplates, requiredContractPrintFields, isOptionalContractPrintField, DRIVER_PRINT_PROFILE_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, moneyInRussian, printedContractTerm, CONTRACT_PRINT_FIELDS, REPRESENTATIVE_PROFILE_FIELDS, type ContractPrintPreparation, type ContractPrintValues, type ContractPrintEditableFields, type ContractPrintTemplateSet } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 import { makeUserRepository } from "../../common/application/repository.factory.js";
@@ -29,7 +31,7 @@ export function validatePrintValues(values:ContractPrintValues,templates:Contrac
 export class ContractPrintService implements OnModuleDestroy {
   private readonly prisma=new PrismaService();
   private readonly users=makeUserRepository();
-  constructor(private readonly templates:ContractTemplatesService,private readonly profiles:ContractPrintProfilesService=new ContractPrintProfilesService()){}
+  constructor(private readonly templates:ContractTemplatesService,private readonly profiles:ContractPrintProfilesService=new ContractPrintProfilesService(),@Optional() private readonly catalog?:VehicleCatalogService){}
   async onModuleDestroy(){await this.prisma.onModuleDestroy();await this.profiles.onModuleDestroy();}
   private get client(){const p=this.prisma.client;if(!p)throw new ServiceUnavailableException("Печать документов доступна при подключённой базе данных");return p;}
   private async source(id:string){
@@ -55,6 +57,9 @@ export class ContractPrintService implements OnModuleDestroy {
     const profile={...(snapshot?.values??{}),...(creator?.contractPrintProfile??{})};
     const driverProfile={...(snapshot?.values??{}),...(row.driver.contractPrintProfile??{})};
     const vehicleProfile={...(snapshot?.values??{}),...(row.car.contractPrintProfile??{})};
+    const technicalDefaults=vehicleCatalogTechnicalDefaults(await this.catalog?.get(),row.car.make,row.car.model,String(row.car.productionYear??vehicleProfile.vehicleYear??""));
+    // New contracts use the dictionary; previously printed contracts keep their saved facts.
+    for(const key of VEHICLE_TECHNICAL_FIELDS)if((!snapshot||!vehicleProfile[key]?.trim())&&technicalDefaults[key])vehicleProfile[key]=technicalDefaults[key];
     const num=(v:any)=>new Intl.NumberFormat("ru-RU",{maximumFractionDigits:2}).format(Number(v??0));
     const md=row.obligations[0]?.metadata??{};
     const charges=[Number(md.insuranceAmount)>0?`страхование ${num(md.insuranceAmount)} сом в день`:`страхование ${num(row.monthlyInsuranceAmount)} сом в месяц`,Number(md.gpsAmount)>0?`GPS ${num(md.gpsAmount)} сом в день`:`GPS ${num(row.monthlyGpsAmount)} сом в месяц`].join("; ");
@@ -65,7 +70,7 @@ export class ContractPrintService implements OnModuleDestroy {
       driverName:driverProfile.driverName??[row.driver.lastName,row.driver.firstName,row.driver.middleName].filter(Boolean).join(" "),driverInn:driverProfile.driverInn??"",driverPassport:row.driver.passportNumber??driverProfile.driverPassport??"",driverIssuer:driverProfile.driverIssuer??"",driverPhone:row.driver.phone,relativeContact:driverProfile.relativeContact??row.driver.nearestRelativePhone??"",
       driverLicenseNumber:row.driver.licenseNumber??driverProfile.driverLicenseNumber??"",driverLicenseIssuedDate:driverProfile.driverLicenseIssuedDate??"",
       driverBirthDate:driverProfile.driverBirthDate??"",driverPassportIssuedDate:driverProfile.driverPassportIssuedDate??"",driverRegisteredAddress:driverProfile.driverRegisteredAddress??"",driverActualAddress:driverProfile.driverActualAddress??"",
-      vehicleVin:row.car.vin,vehicleYear:row.car.productionYear?String(row.car.productionYear):vehicleProfile.vehicleYear??"",vehicleColor:row.car.color??vehicleProfile.vehicleColor??"",vehicleCategory:vehicleProfile.vehicleCategory??"",vehicleCountry:vehicleProfile.vehicleCountry??"",vehicleChassisBody:vehicleProfile.vehicleChassisBody??"",vehiclePower:vehicleProfile.vehiclePower??"",vehicleEngineType:vehicleProfile.vehicleEngineType??"",vehicleUnladenMass:vehicleProfile.vehicleUnladenMass??"",vehicleRegistrationDocument:vehicleProfile.vehicleRegistrationDocument??"",vehicleRegistrationDate:vehicleProfile.vehicleRegistrationDate??"",
+      vehicleVin:row.car.vin,vehicleYear:row.car.productionYear?String(row.car.productionYear):vehicleProfile.vehicleYear??"",vehicleColor:row.car.color??vehicleProfile.vehicleColor??"",vehicleCategory:vehicleProfile.vehicleCategory??"",vehicleCountry:vehicleProfile.vehicleCountry??"",vehicleChassisBody:vehicleProfile.vehicleChassisBody?.trim()||row.car.vin,vehiclePower:vehicleProfile.vehiclePower??"",vehicleEngineType:vehicleProfile.vehicleEngineType??"",vehicleUnladenMass:vehicleProfile.vehicleUnladenMass??"",vehicleRegistrationDocument:vehicleProfile.vehicleRegistrationDocument??"",vehicleRegistrationDate:vehicleProfile.vehicleRegistrationDate??"",
       principalAmount:`${num(row.principalAmount)} сом`,principalAmountWords:moneyInRussian(Number(row.principalAmount)),dailyPayment:`${num(row.installmentAmount)} сом`,dailyPaymentWords:moneyInRussian(Number(row.installmentAmount)),contractTerm:printedContractTerm(row.startDate.toISOString().slice(0,10),row.endDate?.toISOString().slice(0,10)??null),
       vehicleMakeModel:`${row.car.make} ${row.car.model}`,vehiclePlate:row.car.plateNumber,reimbursement:charges,
     };

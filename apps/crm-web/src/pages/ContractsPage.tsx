@@ -879,7 +879,7 @@ export function ContractsPage() {
                       {newCarModelOptions.map((item) => <option key={item} value={item} />)}
                     </datalist>
                     <label className="field-group"><span>Год выпуска</span><input value={newCarProductionYear} onChange={(e) => setNewCarProductionYear(e.target.value)} placeholder="Год выпуска" inputMode="numeric" /></label>
-                  <VehicleTechnicalFields make={newCarMake} model={newCarModel} year={newCarProductionYear} value={newCarPrintProfile} onChange={setNewCarPrintProfile} preserveInitial={!!editingIntake}/>
+                  <VehicleTechnicalFields make={newCarMake} model={newCarModel} year={newCarProductionYear} vin={newCarVin} value={newCarPrintProfile} onChange={setNewCarPrintProfile} preserveInitial={!!editingIntake}/>
 
                     <label className="field-group"><span>Пробег</span><input value={newCarMileage} onChange={(e) => setNewCarMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" /></label>
                     <label className="field-group"><span>Цвет</span><input value={newCarColor} onChange={(e) => setNewCarColor(e.target.value)} placeholder="Цвет" /></label>

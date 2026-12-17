@@ -1,4 +1,6 @@
-export interface VehicleCatalogModel { id: string; name: string }
+import {VEHICLE_TECHNICAL_FIELDS,type VehiclePrintProfile} from "./vehicle-print-profile.js";
+export type VehicleCatalogSpecifications=Partial<Pick<VehiclePrintProfile,typeof VEHICLE_TECHNICAL_FIELDS[number]>>;
+export interface VehicleCatalogModel { id: string; name: string; specifications?:VehicleCatalogSpecifications; yearSpecifications?:Record<string,VehicleCatalogSpecifications> }
 export interface VehicleCatalogMake { id: string; name: string; models: VehicleCatalogModel[] }
 export interface VehicleCatalog { makes: VehicleCatalogMake[] }
 export type VehicleCatalogChange =
@@ -7,7 +9,9 @@ export type VehicleCatalogChange =
   | { type: "make.delete"; makeId: string }
   | { type: "model.add"; makeId: string; name: string }
   | { type: "model.rename"; makeId: string; modelId: string; name: string }
-  | { type: "model.delete"; makeId: string; modelId: string };
+  | { type: "model.delete"; makeId: string; modelId: string }
+  | { type: "model.specifications.set"; makeId: string; modelId: string; year:number|null; name?:string; specifications:VehicleCatalogSpecifications }
+  | { type: "model.specifications.delete"; makeId: string; modelId: string; year:number|null };
 
 const VEHICLE_MAKE_OPTIONS = [
   "BMW",
@@ -60,3 +64,12 @@ export const DEFAULT_VEHICLE_CATALOG: VehicleCatalog = {
     models: (MODELS_BY_MAKE[name] ?? []).map((model, j) => ({ id: `model-${i}-${j}`, name: model })),
   })),
 };
+
+export function vehicleCatalogTechnicalDefaults(catalog:VehicleCatalog|undefined,make:string,model:string,year:string):VehicleCatalogSpecifications{
+ const norm=(s:string)=>s.trim().normalize("NFKC").toLocaleLowerCase("ru");
+ year=year.trim();
+ if(!/^\d{4}$/.test(year))return{};
+ const entry=catalog?.makes.find(m=>norm(m.name)===norm(make))?.models.find(m=>norm(m.name)===norm(model));
+ const profile={...entry?.specifications,...entry?.yearSpecifications?.[year]};
+ return Object.fromEntries(VEHICLE_TECHNICAL_FIELDS.filter(key=>typeof profile[key]==="string"&&profile[key]!.trim()).map(key=>[key,profile[key]!]));
+}

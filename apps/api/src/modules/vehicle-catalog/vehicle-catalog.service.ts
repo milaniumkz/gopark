@@ -1,6 +1,7 @@
+import {normalizeVehiclePrintProfile} from "../../common/contracts/vehicle-print-profile.js";
 import { BadRequestException, Injectable, NotFoundException, OnModuleDestroy } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
-import { DEFAULT_VEHICLE_CATALOG, type VehicleCatalog, type VehicleCatalogChange } from "@gopark/contracts";
+import { DEFAULT_VEHICLE_CATALOG, VEHICLE_TECHNICAL_FIELDS, type VehicleCatalog, type VehicleCatalogChange } from "@gopark/contracts";
 import { PrismaService } from "../../infrastructure/prisma/prisma.service.js";
 
 const normalized = (name: string) => name.trim().replace(/\s+/g, " ").normalize("NFKC").toLocaleLowerCase("ru");
@@ -10,7 +11,7 @@ function label(name: unknown): string {
 }
 export function changeVehicleCatalog(current: VehicleCatalog, change: VehicleCatalogChange): VehicleCatalog {
   if (!change || typeof change !== "object") throw new BadRequestException("Укажите действие справочника");
-  const data: VehicleCatalog = { makes: current.makes.map(make => ({ ...make, models: make.models.map(model => ({ ...model })) })) };
+  const data: VehicleCatalog = structuredClone(current);
   if (change.type === "make.add") {
     const name = label(change.name);
     if (data.makes.some(make => normalized(make.name) === normalized(name))) throw new BadRequestException("Такая марка уже существует");
@@ -38,6 +39,25 @@ export function changeVehicleCatalog(current: VehicleCatalog, change: VehicleCat
       const name = label(change.name);
       if (make.models.some(item => item.id !== model.id && normalized(item.name) === normalized(name))) throw new BadRequestException("Такая модель уже есть у этой марки");
       model.name = name; break;
+    }
+    case "model.specifications.set":
+    case "model.specifications.delete": {
+      const model=make.models.find(item=>item.id===change.modelId);
+      if(!model)throw new NotFoundException("Модель не найдена");
+      if(change.year!==null&&(!Number.isInteger(change.year)||change.year<1886||change.year>2100))throw new BadRequestException("Укажите корректный год выпуска");
+      if(change.type==="model.specifications.delete"){
+        if(change.year===null)delete model.specifications;
+        else {model.yearSpecifications={...model.yearSpecifications};delete model.yearSpecifications[String(change.year)];}
+      }else{
+        if(change.name!==undefined){const name=label(change.name);if(make.models.some(item=>item.id!==model.id&&normalized(item.name)===normalized(name)))throw new BadRequestException("Такая модель уже есть у этой марки");model.name=name;}
+        const input=change.specifications;
+        if(!input||typeof input!=="object"||Array.isArray(input)||Object.keys(input).some(key=>!(VEHICLE_TECHNICAL_FIELDS as readonly string[]).includes(key)))throw new BadRequestException("В справочнике допустимы только общие технические характеристики, без VIN и СТС");
+        if(VEHICLE_TECHNICAL_FIELDS.some(key=>typeof input[key]!=="string"||!input[key]!.trim()||input[key]!.trim().length>1000))throw new BadRequestException("Заполните все пять характеристик модели (до 1000 символов каждая)");
+        const profile=normalizeVehiclePrintProfile(input)!;
+        if(change.year===null)model.specifications=profile;
+        else model.yearSpecifications={...model.yearSpecifications,[String(change.year)]:profile};
+      }
+      break;
     }
     case "model.delete": {
       if (!make.models.some(item => item.id === change.modelId)) throw new NotFoundException("Модель не найдена");

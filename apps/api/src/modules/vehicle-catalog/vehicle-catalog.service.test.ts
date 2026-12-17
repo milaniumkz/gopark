@@ -29,3 +29,27 @@ test("invalid edits leave catalog intact and a deliberately emptied catalog stay
   (service as any).prisma={client:{vehicleCatalog:{findUnique:async()=>({data:{makes:[]}})}}};
   assert.deepEqual(await service.get(),{makes:[]});
 });
+
+test("model specifications support common values, year overrides and deletion without copying per-car identities", async()=>{
+ const original=structuredClone(DEFAULT_VEHICLE_CATALOG),make=original.makes.find(m=>m.name==="BYD")!,model=make.models.find(m=>m.name==="E2")!;
+ const profile={vehicleCategory:"M1",vehiclePower:"70 кВт",vehicleUnladenMass:"1350 кг",vehicleCountry:"Китай",vehicleEngineType:"Электро"};
+ const input={type:"model.specifications.set" as const,makeId:make.id,modelId:model.id,year:null,specifications:profile};
+ const common=changeVehicleCatalog(original,input);
+ const annual=changeVehicleCatalog(common,{...input,year:2024,specifications:{...profile,vehiclePower:"100 кВт"}});
+ const {vehicleCatalogTechnicalDefaults}=await import("@gopark/contracts");
+ assert.equal(vehicleCatalogTechnicalDefaults(common,"BYD","E2","2024").vehiclePower,"70 кВт");
+ assert.equal(vehicleCatalogTechnicalDefaults(annual," byd ","e2"," 2024 ").vehiclePower,"100 кВт");
+ assert.equal(vehicleCatalogTechnicalDefaults(annual,"BYD","E2","2023").vehiclePower,"70 кВт");
+ assert.deepEqual(vehicleCatalogTechnicalDefaults(annual,"BYD","Han","2024"),{});
+ assert.deepEqual(original,DEFAULT_VEHICLE_CATALOG);assert.equal(vehicleCatalogTechnicalDefaults(common,"BYD","E2","2024").vehiclePower,"70 кВт","year override must not mutate the common catalog");
+ assert.throws(()=>changeVehicleCatalog(common,{...input,specifications:{...profile,vehicleChassisBody:"PRIVATE-VIN"} as any}),/VIN/);
+ assert.throws(()=>changeVehicleCatalog(common,{...input,specifications:{...profile,vehicleRegistrationDocument:"PRIVATE-STS"} as any}),/VIN/);
+ assert.throws(()=>changeVehicleCatalog(common,{...input,year:20.24}),/год/);
+ assert.throws(()=>changeVehicleCatalog(common,{...input,specifications:{...profile,vehiclePower:" "}}),/все пять/);
+ assert.throws(()=>changeVehicleCatalog(common,{...input,specifications:{...profile,vehiclePower:"bad\u0000value"}}),/поле/);
+ const renamed=changeVehicleCatalog(annual,{...input,name:"E2 Updated"});
+ assert.equal(vehicleCatalogTechnicalDefaults(renamed,"BYD","E2 Updated","2024").vehiclePower,"100 кВт");
+ assert.deepEqual(vehicleCatalogTechnicalDefaults(annual,"BYD","E2 Updated","2024"),{});
+ const removed=changeVehicleCatalog(annual,{type:"model.specifications.delete",makeId:make.id,modelId:model.id,year:2024});
+ assert.equal(vehicleCatalogTechnicalDefaults(removed,"BYD","E2","2024").vehiclePower,"70 кВт");
+});
