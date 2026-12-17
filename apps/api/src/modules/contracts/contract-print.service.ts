@@ -116,10 +116,13 @@ export class ContractPrintService implements OnModuleDestroy {
     });
     return pdf;
   }
-  async download(id:string){
+  async download(id:string,documentId?:string){
     const row=await this.client.contract.findUnique({where:{id},select:{printDetails:true}});
     const saved=row?.printDetails as Snapshot|null;
     if(!saved)throw new BadRequestException("Сначала заполните реквизиты документов для печати");
-    validatePrintValues(saved.values,saved.templates);return renderContractPdf(saved.templates,saved.values);
+    validatePrintValues(saved.values,saved.templates);
+    const documents=documentId?saved.templates.documents.filter(document=>document.id===documentId):saved.templates.documents;
+    if(!documents.length)throw new BadRequestException("Документ не найден в сохранённом договоре");
+    return renderContractPdf({...saved.templates,documents},saved.values);
   }
 }

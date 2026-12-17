@@ -1,3 +1,4 @@
+import {QuickStatus} from "../ui/QuickStatus";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import {inSectionPeriod} from "../lib/section-period";
 import {AdminReturnToWork} from "../ui/AdminReturnToWork";
@@ -277,6 +278,7 @@ export function VehicleDetailPage() {
               </button>
             ) : null}
             {api.data ? <button onClick={handleExport}>Скачать CSV</button> : null}
+            {api.data?<QuickStatus kind="cars" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),driversApi.refetch()]);}}/>:null}
           </div>
         </div>
       </div>

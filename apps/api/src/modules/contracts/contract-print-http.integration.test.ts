@@ -25,10 +25,24 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   assert.equal(carResponse.status,201,await carResponse.clone().text());carId=(await carResponse.json()).id;
   const contractResponse=await request("contracts",{driverId,carId,principalAmount:2300,financedAmount:2300,installmentAmount:2300,termMonths:1,startDate:"2026-12-15",endDate:"2026-12-15"});
   assert.equal(contractResponse.status,201,await contractResponse.clone().text());contractId=(await contractResponse.json()).id;
+  const idle=await request(`operational-status/drivers/${driverId}/status`,{status:"idle",reason:"Нет рейса"});assert.equal(idle.status,201,await idle.clone().text());
+  assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"idle");
+  assert.equal((await db.car.findUniqueOrThrow({where:{id:carId}})).status,"idle");
+  const resumed=await request(`operational-status/cars/${carId}/status`,{status:"active",reason:"Выход на линию"});assert.equal(resumed.status,201);
+  assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"active");
+  const invalidStatus=await request(`operational-status/drivers/${driverId}/status`,{status:"invalid",reason:"Проверка"});assert.equal(invalidStatus.status,400);
   const printResponse=await request(`contracts/${contractId}/print`,values);
   assert.equal(printResponse.status,201,await printResponse.clone().text());assert.match(printResponse.headers.get("content-type")??"",/application\/pdf/);assert.equal(Buffer.from(await printResponse.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
   const invalid=await request(`contracts/${contractId}/print`,{...values,driverInn:""});assert.equal(invalid.status,400);assert.match(await invalid.text(),/ПИН/);
   const dateError=await request(`contracts/${contractId}/print`,{...values,signedDate:"2026-02-30"});assert.equal(dateError.status,400);assert.match(await dateError.text(),/дат/);
+  const packet=Buffer.from(await (await request(`contracts/${contractId}/documents.pdf`,undefined,"GET")).arrayBuffer());
+  const individual=await request(`contracts/${contractId}/documents.pdf?document=purchase`,undefined,"GET");
+  assert.equal(individual.status,200);
+  const singlePdf=Buffer.from(await individual.arrayBuffer());assert.equal(singlePdf.subarray(0,5).toString(),"%PDF-");
+  const pageCount=(pdf:Buffer)=>(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)??[]).length;
+  assert.ok(pageCount(singlePdf)>0&&pageCount(singlePdf)<pageCount(packet),"individual PDF excludes the rest of the packet");
+  for(const document of ["handover","supplement","obligations","service"]){const file=await request(`contracts/${contractId}/documents.pdf?document=${document}`,undefined,"GET");assert.equal(file.status,200);assert.ok(pageCount(Buffer.from(await file.arrayBuffer()))>0);}
+  assert.equal((await request(`contracts/${contractId}/documents.pdf?document=invalid`,undefined,"GET")).status,400);
   const unauthorized=await request(`contracts/${contractId}/print`,values,"POST",false);assert.ok([401,403].includes(unauthorized.status));
   const edited=await request(`contracts/${contractId}`,{principalAmount:4600,financedAmount:4600,installmentAmount:2300,endDate:"2026-12-16"},"PATCH");assert.equal(edited.status,200,await edited.clone().text());
   const reprint=await request(`contracts/${contractId}/print`,values);assert.equal(reprint.status,201,await reprint.clone().text());

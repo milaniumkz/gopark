@@ -1,0 +1,11 @@
+.quick-action-dialog{width:min(620px,calc(100vw - 32px));max-height:85vh;overflow:auto;border:1px solid #dce5ef;border-radius:16px;padding:24px;color:#111;background:#fff;box-shadow:0 18px 70px #16273a40;font:inherit}
+.quick-action-dialog::backdrop{background:#16273a70}
+.quick-action-dialog header{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:18px}
+.quick-action-dialog h3{margin:0;font-size:20px}.quick-action-dialog form,.quick-action-dialog .action-fields{display:grid;gap:14px}
+.quick-action-dialog .field-group{display:grid;gap:6px}.quick-action-dialog :is(input,select,textarea){width:100%;box-sizing:border-box;font:inherit;color:#111;border:1px solid #cbd7e5;border-radius:8px;padding:10px}
+.quick-action-dialog textarea{min-height:90px}.quick-action-dialog .toolbar{display:flex;gap:8px;flex-wrap:wrap}.quick-action-dialog button{font:inherit;color:#111;border:1px solid #91b7ef;border-radius:8px;background:#edf4ff;padding:9px 13px;cursor:pointer}.quick-action-dialog button:disabled{opacity:.55;cursor:default}.quick-action-dialog [aria-invalid="true"]{border-color:#c62828;background:#fff3f3}
+.driver-dispatch-hero .hero-card__actions{max-width:100%}.driver-dispatch-hero .toolbar--hero{flex-wrap:wrap;justify-content:flex-end}
+
+@media(min-width:1001px){.driver-detail-page--dispatcher .driver-dispatch-hero{display:grid;grid-template-columns:minmax(320px,1fr) auto;gap:20px;align-items:center}.driver-dispatch-hero .hero-card__actions{max-width:560px}}
+.driver-document-actions h3{margin-top:0}.driver-document-actions .toolbar{justify-content:flex-start;flex-wrap:wrap}
+.driver-detail-page--dispatcher > .driver-document-actions{grid-column:1/-1}

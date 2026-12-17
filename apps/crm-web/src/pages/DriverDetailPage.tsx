@@ -1,3 +1,7 @@
+import {QuickStatus} from "../ui/QuickStatus";
+import {ContractPrintDialog} from "../ui/ContractPrintDialog";
+import {DEFAULT_CONTRACT_PRINT_TEMPLATES} from "@gopark/contracts";
+import {getDriverPaymentNotice} from "../lib/driver-payment-notice";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import {inSectionPeriod} from "../lib/section-period";
@@ -135,6 +139,7 @@ function getInclusiveDayCount(startDate?: string | null, endDate?: string | null
 
 export function DriverDetailPage() {
   const [historyFrom,historyTo]=usePagePeriod();
+  const [printDocumentId,setPrintDocumentId]=useState<string|null>(null);
   const { session } = useAuth();
   const { driverId } = useParams<{ driverId: string }>();
   const [statusRequestMessage, setStatusRequestMessage] = useState<string | null>(null);
@@ -188,9 +193,13 @@ export function DriverDetailPage() {
   const canApprovePayout = hasCrmCapability(session.requestUserRole, "approve-payout");
   const canAssignManager = hasCrmCapability(session.requestUserRole, "create-driver", session.managerLevel);
   const canEditDriver = hasCrmCapability(session.requestUserRole, "create-driver", session.managerLevel);
+  const canPrintContract = ["owner","admin","finance","auditor","manager"].includes(session.requestUserRole);
   const canCreateContract = hasCrmCapability(session.requestUserRole, "create-contract", session.managerLevel);
   const canUpdateIncident = ["owner", "admin", "finance", "manager", "operator"].includes(session.requestUserRole);
-  const effectiveStatus = profileApi.data?.currentStatus ?? api.data?.status ?? "";
+  const paymentNotice = debtApi.data ? getDriverPaymentNotice(debtApi.data) : null;
+  const baseStatus = profileApi.data?.currentStatus ?? api.data?.status ?? "";
+  const vehicleStatus = (vehiclesApi.data??[]).find(vehicle=>vehicle.id===api.data?.assignedCarId)?.status;
+  const effectiveStatus = baseStatus!=="terminated"&&["maintenance","accident","impound","written_off"].includes(vehicleStatus??"")?vehicleStatus!:baseStatus;
   const paymentCoverage = api.data
     ? Math.round((api.data.totalPaid / Math.max(api.data.totalObligations, 1)) * 100)
     : 0;
@@ -682,6 +691,7 @@ export function DriverDetailPage() {
 
   return (
     <>
+    {printDocumentId&&displayContract?<ContractPrintDialog contractId={displayContract.id} documentId={printDocumentId} onClose={()=>setPrintDocumentId(null)} canPrepare={canCreateContract}/>:null}
     <section className={`page-stack driver-detail-page driver-detail-page--dispatcher driver-detail-tab-${activeCardTab}`}>
       {api.data?.id?<AdminReturnToWork kind="drivers" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),vehiclesApi.refetch(),statusRequestsApi.refetch(),debtApi.refetch(),profileApi.refetch(),paymentScheduleApi.refetch()]);}}/>:null}
       <div className="hero-card hero-card--dashboard driver-dispatch-hero">
@@ -726,9 +736,13 @@ export function DriverDetailPage() {
               К водителям
             </Link>
             {api.data ? <button onClick={handleExport}>Скачать CSV</button> : null}
+            {api.data?<QuickStatus kind="drivers" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),vehiclesApi.refetch(),statusRequestsApi.refetch(),debtApi.refetch(),profileApi.refetch(),paymentScheduleApi.refetch()]);}}/>:null}
+            {displayContract&&canPrintContract?<button type="button" onClick={()=>setPrintDocumentId("purchase")}>Распечатать договор</button>:null}
           </div>
         </div>
       </div>
+
+      {displayContract&&canPrintContract?<article className="panel driver-document-actions"><h3>Документы для печати</h3><div className="toolbar">{DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.filter(document=>document.id!=="purchase").map(document=><button key={document.id} type="button" onClick={()=>setPrintDocumentId(document.id)}>{`Печать: ${document.title}`}</button>)}</div></article>:null}
 
       <AsyncState
         loading={api.loading}
@@ -1200,18 +1214,18 @@ export function DriverDetailPage() {
                     : "По водителю и его машине сейчас нет активных инцидентов."}
                 </p>
               </div>
-              {activeContract?.nextDueDate ? (
+              {debtApi.loading ? <p role="status">Загрузка просрочки…</p> : debtApi.error ? (
+                <div role="alert"><p>Не удалось проверить просрочку.</p><button type="button" onClick={()=>void debtApi.refetch()}>Повторить</button></div>
+              ) : paymentNotice ? (
                 <div className="detail-list__item">
-                  <strong>Ближайшее обязательство</strong>
-                  <p>
-                    {formatCurrency(activeContract.nextDueAmount ?? 0)}{" "}
-                    {formatDueDateLabel(
-                      activeContract.nextDueDate,
-                      (activeContract.nextDueAmount ?? 0) > 0 &&
-                        (activeContract.currentDebt ?? 0) > 0 &&
-                        isPastDate(activeContract.nextDueDate),
-                    )}
+                  <strong data-overdue={paymentNotice.overdue}>{paymentNotice.title}</strong>
+                  <p data-overdue={paymentNotice.overdue}>
+                    {formatCurrency(paymentNotice.amount)}
+                    {paymentNotice.overdue
+                      ? `${paymentNotice.from ? ` · с ${formatDateOnly(paymentNotice.from)}` : ""}${paymentNotice.to && paymentNotice.to !== paymentNotice.from ? ` по ${formatDateOnly(paymentNotice.to)}` : ""}`
+                      : paymentNotice.from ? ` · до ${formatDateOnly(paymentNotice.from)}` : ""}
                   </p>
+                  {paymentNotice.overdue ? <small>Все непогашенные просроченные начисления действующего договора.</small> : null}
                 </div>
               ) : null}
             </div>

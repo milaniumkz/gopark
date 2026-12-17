@@ -5,6 +5,8 @@ export interface DriverDebtSummary {
   totalDebt: number;
   creditBalance: number;
   overdueDebt: number;
+  overdueSinceDate?: string | null;
+  overdueUntilDate?: string | null;
   nextPaymentAmount: number;
   nextPaymentDate: string | null;
 }

@@ -1,7 +1,7 @@
 import {ContractPrintBody} from "./contract-print-body.decorator.js";
 import type { ContractPrintEditableFields } from "@gopark/contracts";
 import { ContractPrintService } from "./contract-print.service.js";
-import { Body, Controller, ForbiddenException, NotFoundException, StreamableFile, Get, Param, Patch, Post } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, NotFoundException, StreamableFile, Get, Param, Patch, Post, Query } from "@nestjs/common";
 import type { ContractDetail, ContractListItem } from "@gopark/contracts";
 import { makeCarRepository, makeDriverRepository, makeUserRepository } from "../../common/application/repository.factory.js";
 import type { CarRepository, DriverRepository, UserRepository } from "../../common/repositories/index.js";
@@ -104,9 +104,9 @@ export class ContractsController {
 
   @Get(":contractId/documents.pdf")
   @Roles("owner", "admin", "finance", "auditor", "manager")
-  async downloadPrint(@Param("contractId") id: string, @CurrentUser() user: RequestUser | null) {
+  async downloadPrint(@Param("contractId") id: string, @CurrentUser() user: RequestUser | null, @Query("document") document?: string) {
     if (!await this.getContract(id,user)) throw new NotFoundException("Договор не найден");
-    return new StreamableFile(await this.printing.download(id),{type:"application/pdf",disposition:`attachment; filename="gopark-contract-${id}.pdf"`});
+    return new StreamableFile(await this.printing.download(id,document),{type:"application/pdf",disposition:`attachment; filename="gopark-contract-${id}.pdf"`});
   }
 
   @Post()
