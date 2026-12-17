@@ -39,6 +39,9 @@ test("admin return synchronizes car, driver, live requests and incidents without
   const newRequest=await db.driverStatusRequest.findFirstOrThrow({where:{driverId,status:"approved",period:`${day(0)} .. ${day(2)}`}});
   assert.equal((await db.obligation.findUniqueOrThrow({where:{id:obligations[2]!.id}})).deferredByStatusRequestId,newRequest.id);
   assert.equal(Number((await db.obligation.findUniqueOrThrow({where:{id:obligations[2]!.id}})).paidAmount),300);
+  await assert.rejects(()=>returnToWork(db,"driver",driverId,"Ошибочный пересекающийся период",actor,0,{status:"vacation",from:day(0),to:day(6)}),/пересекается/);
+  assert.equal((await db.driverStatusRequest.findUniqueOrThrow({where:{id:newRequest.id}})).status,"approved","failed replacement must not close the existing absence");
+  assert.equal((await db.obligation.findUniqueOrThrow({where:{id:obligations[2]!.id}})).deferredByStatusRequestId,newRequest.id,"failed replacement must restore original deferrals");
   await returnToWork(db,"car",carId,"Простой",actor,0,{status:"idle"});
   assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"idle");
   assert.equal((await db.car.findUniqueOrThrow({where:{id:carId}})).status,"idle");
