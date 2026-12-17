@@ -12,6 +12,23 @@ compose() {
 }
 
 case "$OPERATION" in
+  fix-editor-training-player)
+    page="$APP_DIR/apk/editor-guide-20261217/index.html"
+    test -f "$page"
+    cp "$page" "$BASE/backups/training-player-$(date -u +%Y%m%dT%H%M%SZ).html"
+    python3 - "$page" <<'PLAYERPY'
+from pathlib import Path
+import sys
+p=Path(sys.argv[1]);s=p.read_text()
+old="video.play().catch(()=>document.getElementById('playError').style.display='block')"
+new="video.play().catch(error=>{if(error.name!=='AbortError')document.getElementById('playError').style.display='block'})"
+assert old in s
+s=s.replace(old,new).replace("video.addEventListener('error',", "video.addEventListener('playing',()=>document.getElementById('playError').style.display='none');video.addEventListener('error',")
+p.write_text(s)
+PLAYERPY
+    docker cp "$page" gopark-crm-web:/usr/share/nginx/html/apk/editor-guide-20261217/index.html
+    echo 'Player pause/resume behavior updated.'
+    ;;
   publish-editor-training)
     # Append only the requested, synthetic tutorial; no app/config/database switch.
     exec 9>/tmp/gopark-production-deploy.lock
