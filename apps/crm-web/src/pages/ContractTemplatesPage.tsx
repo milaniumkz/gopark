@@ -16,7 +16,7 @@ export function ContractTemplatesPage(){
   async function preview(){if(!draft||saving.current)return;saving.current=true;setBusy(true);setError("");try{savePdfBlob(await fetchPdf("contract-templates/preview",draft),"gopark-template-preview.pdf");}catch(e){setError(e instanceof Error?e.message:"Не удалось подготовить PDF");}finally{saving.current=false;setBusy(false);}}
   function update(content:PrintNode){setDraft(prev=>{if(!prev)return prev;const next=structuredClone(prev);next.documents[docIndex].pages[pageIndex]={...content,attrs:{...prev.documents[docIndex].pages[pageIndex].attrs,...content.attrs}};return next;});setDirty(true);setMessage("");}
   const doc=draft?.documents[docIndex];
-  return <DirectoriesShell title="Договор" description="Шаблоны документов и приложений для печати"><div className="template-notice">Текст можно редактировать. Синие метки защищены: CRM подставит сведения договора и его создателя. Ранее подготовленные документы сохраняют свою редакцию.</div>
+  return <DirectoriesShell title="Договор" description="Шаблоны документов и приложений для печати"><div className="template-notice">Текст можно редактировать. Синие метки можно добавлять из списка, перемещать и удалять. CRM подставит сведения договора и его создателя. Ранее подготовленные документы сохраняют свою редакцию.</div>
     <p className="panel-note">Разделы одного документа размещаются на листах автоматически, без пустого места между разделами. «Образец PDF» показывает итоговую разбивку на листы.</p>
     {error||api.error?<div className="directory-error" role="alert">{error||api.error} <button onClick={()=>void api.refetch()}>Повторить загрузку</button></div>:null}
     {message?<p role="status" className="template-notice">{message}</p>:null}

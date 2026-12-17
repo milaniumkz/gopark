@@ -48,10 +48,8 @@ export function validatePrintTemplates(input: unknown): asserts input is Contrac
   for(const base of DEFAULT_CONTRACT_PRINT_TEMPLATES.documents) {
     const docs=set.documents.filter(d=>d.id===base.id);const doc=docs[0];
     if(docs.length!==1 || typeof doc.title!=="string" || !doc.title.trim() || doc.title.length>120 || !Array.isArray(doc.pages) || doc.pages.length!==base.pages.length) throw new BadRequestException("Сохраните состав документов и страниц");
-    doc.pages.forEach((p,i)=>{
+    doc.pages.forEach(p=>{
       if(p.type!=="doc")throw new BadRequestException("Некорректная страница");visit(p);
-      const expected=printFieldCounts(base.pages[i]),actual=printFieldCounts(p);
-      for(const [key,count]of Object.entries(expected))if((actual[key]??0)<count)throw new BadRequestException(`Верните подставляемое поле «${CONTRACT_PRINT_FIELDS[key as keyof typeof CONTRACT_PRINT_FIELDS]}» на страницу ${i+1}`);
     });
   }
 }

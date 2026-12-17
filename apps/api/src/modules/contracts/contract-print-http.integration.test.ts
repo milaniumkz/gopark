@@ -23,13 +23,17 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const token=issueTokenPair(owner.id,"owner",0).accessToken;
   const request=(path:string,body?:unknown,method="POST",authenticated=true)=>fetch(`${base}/api/${path}`,{method,headers:{"content-type":"application/json",...(authenticated?{authorization:`Bearer ${token}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const templateDraft=await(await request("contract-templates",undefined,"GET")).json();
+  const supplement=templateDraft.documents.find((d:any)=>d.id==="supplement");supplement.pages[0].content[0]={type:"heading",attrs:{level:1},content:[{type:"text",text:"ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ"}]};
+  supplement.pages[0].content.push({type:"paragraph",content:[{type:"printField",attrs:{key:"vehicleVin"}}]});
   const act=templateDraft.documents.find((d:any)=>d.id==="handover");act.pages[0].content[0].attrs={blockWidth:50,textAlign:"right",lineHeight:1.1};
   act.pages[0].content[0].content[0].marks=[{type:"underline"},{type:"textStyle",attrs:{fontSize:11,fontFamily:"DejaVu Sans",color:"#123456"}}];
   act.pages[1].attrs={pageBreakBefore:false};
   const preview=await request("contract-templates/preview",templateDraft);assert.equal(preview.status,201,await preview.clone().text());assert.equal(Buffer.from(await preview.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
   const templateSave=await request("contract-templates",templateDraft);assert.equal(templateSave.status,201,await templateSave.clone().text());
+  const invalidFields=structuredClone(templateDraft);invalidFields.documents[0].pages[0].content.push({type:"paragraph",content:[{type:"printField",attrs:{key:"userPassword"}}]});assert.equal((await request("contract-templates",invalidFields)).status,400);
   const reopenedTemplates=await(await request("contract-templates",undefined,"GET")).json();assert.deepEqual(reopenedTemplates.documents.find((d:any)=>d.id==="handover").pages[0].content[0].attrs,act.pages[0].content[0].attrs);
   assert.deepEqual(reopenedTemplates.documents.find((d:any)=>d.id==="handover").pages[0].content[0].content[0].marks,act.pages[0].content[0].content[0].marks);
+  assert.deepEqual(reopenedTemplates.documents.find((d:any)=>d.id==="supplement").pages[0].content,supplement.pages[0].content);
   const catalog=await (await request("vehicle-catalog",undefined,"GET")).json();const make=catalog.makes.find((m:any)=>m.name==="BYD");const model=make.models.find((m:any)=>m.name==="E2");
   const specifications={vehicleCategory:"M1",vehiclePower:"70 кВт",vehicleUnladenMass:"1350 кг",vehicleCountry:"Китай",vehicleEngineType:"Электро"};
   const commonConfigured=await request("vehicle-catalog/change",{type:"model.specifications.set",makeId:make.id,modelId:model.id,year:null,specifications:{...specifications,vehiclePower:"60 кВт"}});assert.equal(commonConfigured.status,201);
@@ -56,6 +60,7 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"active");
   const invalidStatus=await request(`operational-status/drivers/${driverId}/status`,{status:"invalid",reason:"Проверка"});assert.equal(invalidStatus.status,400);
   const prepared=await (await request(`contracts/${contractId}/print-data`,undefined,"GET")).json();
+  assert.ok(!prepared.requiredFields.includes("supplementNumber"));
   assert.equal(prepared.values.vehicleCategory,specifications.vehicleCategory);assert.equal(prepared.values.vehiclePower,specifications.vehiclePower);assert.equal(prepared.values.vehicleChassisBody,replacementVin);
   const printResponse=await request(`contracts/${contractId}/print`,values);
   assert.equal(printResponse.status,201,await printResponse.clone().text());assert.match(printResponse.headers.get("content-type")??"",/application\/pdf/);assert.equal(Buffer.from(await printResponse.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
