@@ -21,7 +21,7 @@ case "$OPERATION" in
     # Default image prune removes only untagged images not used by any container.
     # Keep recent build intermediates; all tagged release/rollback images remain.
     df -h "$BASE"
-    docker image prune --force --filter 'until=168h'
+    docker image prune --force
     # Reclaim only unused build cache; retain all tagged and running images.
     docker builder prune --all --force --keep-storage 64MB
     df -h "$BASE"
