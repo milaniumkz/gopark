@@ -277,6 +277,29 @@ try {
 }catch(error){console.error(error.message);process.exitCode=1;}finally{await db.$disconnect();process.exit(process.exitCode??0);}
 JS
     ;;
+  print-date-layout-diagnostic)
+    docker exec -i gopark-api node --input-type=module <<'JS'
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);const {PrismaClient}=require("./apps/api/node_modules/@prisma/client");const db=new PrismaClient();
+try{
+ const templates=await db.contractDocumentTemplates.findMany({select:{data:true}});
+ const contracts=await db.contract.findMany({where:{printDetails:{not:require("./apps/api/node_modules/@prisma/client").Prisma.DbNull}},select:{printDetails:true}});
+ const summaries=[];
+ function text(n){return n.type==="text"?n.text??"":n.type==="printField"?`{{${n.attrs?.key}}}`:(n.content??[]).map(text).join("");}
+ function visit(n,result,inTable=false){
+  if(n.type==="paragraph"&&/^г\.\s*/u.test(text(n))&&/\{\{(signedDate|contractDate)\}\}\s*$/.test(text(n))){result.paragraphHeaders++;if(inTable)result.inTable++;}
+  if(n.type==="table"&&/^г\.\s*/u.test(text(n))&&/\{\{(signedDate|contractDate)\}\}/.test(text(n)))result.tableHeaders++;
+  for(const child of n.content??[])visit(child,result,inTable||n.type==="table");
+ }
+ for(const [source,sets] of [["catalog",templates.map(t=>t.data)],["saved",contracts.map(c=>c.printDetails?.templates).filter(Boolean)]]){
+  const result={source,sets:sets.length,paragraphHeaders:0,inTable:0,tableHeaders:0};
+  for(const set of sets)for(const doc of set.documents??[])for(const page of doc.pages??[])visit(page,result);
+  summaries.push(result);
+ }
+ console.log(JSON.stringify({layoutSummary:summaries}));
+}finally{await db.$disconnect();}
+JS
+    ;;
   driver-payment-diagnostic)
     test -n "${DRIVER_SEARCH:-}"
     docker exec -i -e DRIVER_SEARCH gopark-api node --input-type=module <<'JS'
