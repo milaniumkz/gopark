@@ -712,3 +712,65 @@ paths:
           description: Role or company scope does not allow this action
         "404":
           description: Driver not found
+  /api/operational-status/cars/{id}/status:
+    post:
+      tags: [Cars]
+      summary: Change an administrative car status with audit and assignment safeguards
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties:
+                status: {type: string, enum: [active, free, assigned, office, customs, idle, sold, written_off]}
+                reason: {type: string, minLength: 1, maxLength: 1000}
+      responses:
+        "201": {description: Status changed and audited atomically}
+        "400": {description: Invalid status or an assignment/active contract prevents this change}
+        "403": {description: Owner/admin role and company scope required}
+        "404": {description: Car not found}
+  /api/operational-status/drivers/{id}/status:
+    post:
+      tags: [Drivers]
+      summary: Change driver status and optionally approve a dated absence atomically
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status, reason]
+              properties:
+                status: {type: string, enum: [active, day_off, vacation, force_majeure, idle]}
+                reason: {type: string, minLength: 1, maxLength: 1000}
+                from: {type: string, format: date, description: Required for an absence; range must include today}
+                to: {type: string, format: date, description: Required for an absence}
+      responses:
+        "201": {description: Status and absence updated with audit; existing payments unchanged}
+        "400": {description: Invalid input or overlapping approved absence}
+        "403": {description: Owner/admin role and company scope required}
+        "404": {description: Driver not found}
+  /api/contracts/{contractId}/documents.pdf:
+    get:
+      tags: [Contracts]
+      summary: Download the saved filled document packet or one document
+      parameters:
+        - {in: path, name: contractId, required: true, schema: {type: string, format: uuid}}
+        - in: query
+          name: document
+          schema: {type: string, enum: [purchase, handover, supplement, obligations, service]}
+      responses:
+        "200":
+          description: Generated text PDF
+          content:
+            application/pdf:
+              schema: {type: string, format: binary}
+        "400": {description: No prepared packet or document not found in saved templates}
+        "403": {description: Contract is outside user access}
+        "404": {description: Contract not found}

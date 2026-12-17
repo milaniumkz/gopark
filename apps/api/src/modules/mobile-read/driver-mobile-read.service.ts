@@ -223,6 +223,8 @@ export class DriverMobileReadService {
       totalDebt: finance.currentDebt,
       creditBalance: finance.creditBalance,
       overdueDebt: finance.overdueDebt,
+      overdueSinceDate: finance.overdueSinceDate,
+      overdueUntilDate: finance.overdueUntilDate,
       nextPaymentAmount: finance.nextPaymentAmount,
       nextPaymentDate: finance.nextPaymentDate,
     };

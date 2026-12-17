@@ -18,8 +18,14 @@ const groups:[string,(keyof ContractPrintValues)[]][]=[
   ["Данные автомобиля",["vehicleVin","vehicleYear","vehicleCategory","vehicleCountry","vehicleChassisBody","vehicleColor","vehiclePower","vehicleEngineType","vehicleUnladenMass","vehicleRegistrationDocument","vehicleRegistrationDate"]],
   ["Реквизиты компании",["sellerName","sellerInn","sellerRegistration","sellerOkpo","sellerAddress"]],
 ];
-export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true}:{contractId:string;onClose:()=>void;onBackToContract?:(values?:ContractPrintValues)=>void;canPrepare?:boolean}){
+export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true,documentId}:{documentId?:string;contractId:string;onClose:()=>void;onBackToContract?:(values?:ContractPrintValues)=>void;canPrepare?:boolean}){
   const {session}=useAuth();
+  const documentUrl=`contracts/${contractId}/documents.pdf${documentId?`?document=${encodeURIComponent(documentId)}`:""}`;
+  async function renderDocument(saved:boolean,input:ContractPrintValues){
+    if(saved)return fetchPdf(documentUrl);
+    const packet=await fetchPdf(`contracts/${contractId}/print`,input);
+    return documentId?fetchPdf(documentUrl):packet;
+  }
   const navigate=useNavigate();
   const draftKey=contractPrintDraftKey(session.requestUserRole,session.requestUserId,contractId);
   function changeValues(next:ContractPrintValues){setValues(next);if(prepared)saveContractPrintDraft(draftKey,prepared.values,next);}
@@ -38,12 +44,12 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
       setPrepared(data);setValues({...data.values,...changes});
       if(canRestore){setEditing(true);return;}
       if(data.saved || ready(data)&&canPrepare){
-        const result=await fetchPdf(data.saved?`contracts/${contractId}/documents.pdf`:`contracts/${contractId}/print`,data.saved?undefined:data.values);
+        const result=await renderDocument(data.saved,data.values);
         if(!cancelled){setBlob(result);setEditing(false);}
       }else setEditing(true);
     }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Не удалось загрузить документы");}finally{if(!cancelled)setBusy(false);}})();
     return()=>{cancelled=true;};
-  },[contractId,canPrepare,draftKey]);
+  },[contractId,canPrepare,draftKey,documentId]);
   useEffect(()=>{if(!blob)return;setPreviewReady(false);const objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl);},[blob]);
   useEffect(()=>{
     const previous=document.activeElement as HTMLElement|null;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";dialogRef.current?.focus();
@@ -55,7 +61,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
     if(!validateFormFields(formRef.current)){setError(formValidationSummary(formRef.current));return;}
     const missing=prepared?Object.keys(CONTRACT_PRINT_FIELDS).filter(key=>needed(prepared,key)&&!values[key as ContractPrintField]?.trim()):[];
     if(missing.length){setError(`Заполните поля: ${missing.map(key=>CONTRACT_PRINT_FIELDS[key as ContractPrintField]).join("; ")}. Данные договора и создателя исправляются в исходной форме.`);return;}
-    saving.current=true;setBusy(true);setError("");try{const result=await fetchPdf(`contracts/${contractId}/print`,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
+    saving.current=true;setBusy(true);setError("");try{const result=await renderDocument(false,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
   }
   async function savePersonal(){if(!values||busy||!prepared?.canSaveProfile)return;setBusy(true);setError("");try{await postJson<OwnPrintProfile,Record<string,string>>("contract-print-profiles/me",Object.fromEntries(REPRESENTATIVE_PROFILE_FIELDS.map(k=>[k,values[k]])));setNotice("Реквизиты представителя сохранены в вашем аккаунте.");}catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить реквизиты");}finally{setBusy(false);}}
   function print(){try{const win=frameRef.current?.contentWindow;if(!win)throw Error();win.focus();win.print();}catch{setError("Откройте PDF отдельной вкладкой и нажмите значок принтера в просмотрщике.");}}
@@ -73,7 +79,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}
   </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
     {canPrepare ? editing ? <button type="button" disabled={busy} onClick={backToContract}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>{setEditing(true);setError("");}}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
-    {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-contract-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
+    {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-${documentId??"contract"}-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
     {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>Отправить на печать</button>:null}
     {editing&&canPrepare?<button disabled={busy||!values?.representativeName} onClick={()=>void submit()}>Сохранить и предпросмотр</button>:null}
   </div></footer></div></div>;

@@ -30,6 +30,20 @@ test("admin return synchronizes car, driver, live requests and incidents without
   assert.equal((await db.incident.findUniqueOrThrow({where:{id:incidentIds[0]}})).serviceStage,"in_repair");assert.equal((await db.incident.findUniqueOrThrow({where:{id:incidentIds[3]}})).status,"open");
   await Promise.all([returnToWork(db,"car",carId,"Повторная проверка машины",actor),returnToWork(db,"driver",driverId,"Повторная проверка водителя",actor)]);
   assert.equal(await db.auditLog.count({where:{actorUserId:actorId,action:"operational_status.returned_to_work"}}),3);
+  await assert.rejects(()=>returnToWork(db,"driver",driverId,"Проверка",actor,0,{status:"force_majeure",from:day(1),to:day(3)}),/сегодня/);
+  await assert.rejects(()=>returnToWork(db,"car",carId,"Продажа",actor,0,{status:"sold"}),/назначение/);
+  await assert.rejects(()=>returnToWork(db,"driver",driverId,"Пересечение",actor,0,{status:"vacation",from:day(0),to:day(6)}),/пересекается/);
+  assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"active","invalid transition rolls back all changes");
+  await returnToWork(db,"driver",driverId,"Больничный подтверждён",actor,0,{status:"force_majeure",from:day(0),to:day(2)});
+  assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"active","dated absence is derived from the approved period and must expire automatically");
+  const newRequest=await db.driverStatusRequest.findFirstOrThrow({where:{driverId,status:"approved",period:`${day(0)} .. ${day(2)}`}});
+  assert.equal((await db.obligation.findUniqueOrThrow({where:{id:obligations[2]!.id}})).deferredByStatusRequestId,newRequest.id);
+  assert.equal(Number((await db.obligation.findUniqueOrThrow({where:{id:obligations[2]!.id}})).paidAmount),300);
+  await returnToWork(db,"car",carId,"Простой",actor,0,{status:"idle"});
+  assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"idle");
+  assert.equal((await db.car.findUniqueOrThrow({where:{id:carId}})).status,"idle");
+  await returnToWork(db,"driver",driverId,"Снова на линии",actor);
+  assert.equal((await db.car.findUniqueOrThrow({where:{id:carId}})).status,"assigned");
  }finally{
   if(driverId){await db.obligation.deleteMany({where:{driverId}});await db.driverStatusRequest.deleteMany({where:{driverId}});await db.incident.deleteMany({where:{id:{in:incidentIds}}});await db.carAssignment.deleteMany({where:{driverId}});await db.contract.deleteMany({where:{id:contractId}});await db.driver.deleteMany({where:{id:driverId}});}
   if(carId)await db.car.deleteMany({where:{id:carId}});if(actorId){await db.auditLog.deleteMany({where:{actorUserId:actorId}});await db.user.deleteMany({where:{id:actorId}});}await db.$disconnect();

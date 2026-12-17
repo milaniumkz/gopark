@@ -42,3 +42,34 @@ test("mobile finance uses the same effective debt and dates as the period calend
   assert.equal(item.overdueSinceDate, "2026-10-01"); assert.equal(item.overdueUntilDate, "2026-10-01");
   assert.equal(item.nextPaymentAmount, 500);
 });
+
+test("debt summary exposes total arrears and dates while first unpaid remainder stays separate", async () => {
+  const policy = new DriverStatusRequestPolicyService();
+  const obligations = [
+    { id: "partial", contractId: "active", type: "installment", dueDate: "2026-11-19", amount: 2300, paidAmount: 2100 },
+    ...Array.from({length: 21}, (_, index) => ({
+      id: `unpaid-${index}`, contractId: "active", type: "installment",
+      dueDate: new Date(Date.UTC(2026, 10, 20 + index)).toISOString().slice(0, 10), amount: 2300, paidAmount: 0,
+    })),
+    { id: "today", contractId: "active", type: "installment", dueDate: "2026-12-17", amount: 2300, paidAmount: 0 },
+    { id: "future", contractId: "active", type: "installment", dueDate: "2026-12-18", amount: 2300, paidAmount: 0 },
+    { id: "old", contractId: "closed", type: "installment", dueDate: "2026-11-01", amount: 99999, paidAmount: 0 },
+  ];
+  Object.assign(policy, {
+    driverRepository: { getById: async () => ({id: "driver", activeContractId: "active"}) },
+    obligationRepository: { listByDriver: async () => obligations },
+    statusRequestRepository: { listByDriver: async () => [] },
+  });
+  const finance = await policy.getEffectiveDebtPolicy("driver", "2026-12-17");
+  assert.equal(finance.overdueDebt, 48500);
+  assert.equal(finance.nextPaymentAmount, 200);
+  assert.equal(finance.overdueSinceDate, "2026-11-19");
+  assert.equal(finance.overdueUntilDate, "2026-12-10");
+  const mobile = new DriverMobileReadService();
+  Object.assign(mobile, { getFinanceSnapshot: async () => ({...finance, creditBalance: 0}) });
+  const summary = await mobile.getDriverDebtSummarySnapshot("driver");
+  assert.equal(summary.overdueDebt, 48500);
+  assert.equal(summary.nextPaymentAmount, 200);
+  assert.equal(summary.overdueSinceDate, finance.overdueSinceDate);
+  assert.equal(summary.overdueUntilDate, finance.overdueUntilDate);
+});

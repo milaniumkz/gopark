@@ -1,3 +1,4 @@
+import {AdminReturnToWork} from "../ui/AdminReturnToWork";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import type { DriverPrintProfile } from "@gopark/contracts";
@@ -930,6 +931,7 @@ export function DriversPage() {
                       <td><span className={getStatusTone(driver.status)}>{getStatusLabel(driver.status)}</span></td>
                       <td>
                         <div className="row-actions row-actions--vertical">
+                          <AdminReturnToWork kind="drivers" id={driver.id} onSaved={async()=>{await api.refetch();setFinanceRetry(value=>value+1);}}/>
                           {driver.activeContractId && canOpenFinancialOps && (driver.overdueDebt > 0 || driver.nextPaymentAmount > 0) ? (
                             <Link
                               className="table-link"
