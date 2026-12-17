@@ -26,12 +26,30 @@ test("creator name is substituted in opening clauses and signatures, missing dat
   assert.throws(()=>validatePrintValues({...values,representativeDocument:" "}),/IDN/);
   assert.throws(()=>validatePrintValues({...values,authorityDate:"2026-02-30"}),/дату/);
 });
-test("clean PDF has eighteen A4 text pages and no scanned image objects",async()=>{
+test("clean PDF flows source sections into A4 text pages without scanned image objects",async()=>{
   const pdf=await renderContractPdf(DEFAULT_CONTRACT_PRINT_TEMPLATES,fixturePrintValues());
   if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile(process.env.CONTRACT_PRINT_SAMPLE_PATH,pdf);
   assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
-  assert.equal((pdf.toString("latin1").match(/\/Type \/Page\b/g)??[]).length,18);
+  assert.ok((pdf.toString("latin1").match(/\/Type \/Page\b/g)??[]).length<18);
   assert.ok(!pdf.toString("latin1").includes("/Subtype /Image"));
   assert.ok(pdf.length>20_000);
   if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile(process.env.CONTRACT_PRINT_SAMPLE_PATH,pdf);
+});
+
+test("Word-style formatting and paragraph layout validate without weakening protected fields",()=>{
+ const draft=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);
+ draft.documents[0].pages[0].content!.push({type:"paragraph",attrs:{blockWidth:50,textAlign:"right",indent:18,lineHeight:1.5,spaceAfter:6,pageBreakBefore:true},content:[{type:"text",text:"Справа",marks:[{type:"underline"},{type:"strike"},{type:"textStyle",attrs:{fontFamily:"DejaVu Sans",fontSize:14,color:"#123456",backgroundColor:"#fff29a"}}]}]});
+ assert.doesNotThrow(()=>validatePrintTemplates(draft));
+ for(const attrs of [{fontSize:500},{color:"red;script"},{fontFamily:"../private"},{backgroundColor:"url(http://x)"}]){
+  const bad=structuredClone(draft);bad.documents[0].pages[0].content!.at(-1)!.content![0]!.marks=[{type:"textStyle",attrs}];assert.throws(()=>validatePrintTemplates(bad),/шрифта/);
+ }
+ for(const attrs of [{blockWidth:0},{lineHeight:NaN},{spaceAfter:500},{indent:-10},{pageBreakBefore:"yes"}]){const bad=structuredClone(draft);bad.documents[0].pages[0].content!.at(-1)!.attrs=attrs;assert.throws(()=>validatePrintTemplates(bad),/абзаца|разрыв/);}
+});
+
+test("continuous source sections, explicit page breaks and split table rows retain all text",async()=>{
+ const templates=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);templates.documents=templates.documents.filter(d=>d.id==="handover");
+ const compact=await renderContractPdf(templates,fixturePrintValues());assert.equal((compact.toString("latin1").match(/\/Type \/Page\b/g)??[]).length,1);
+ const manual=structuredClone(templates);manual.documents[0].pages[1].attrs={pageBreakBefore:true};const split=await renderContractPdf(manual,fixturePrintValues());assert.equal((split.toString("latin1").match(/\/Type \/Page\b/g)??[]).length,2);
+ const large=structuredClone(templates);large.documents[0].pages=[{type:"doc",content:[{type:"table",content:[{type:"tableRow",content:[{type:"tableCell",content:[{type:"paragraph",content:[{type:"text",text:"Длинная строка таблицы. ".repeat(700),marks:[{type:"bold"},{type:"underline"},{type:"strike"},{type:"textStyle",attrs:{fontSize:12,fontFamily:"DejaVu Sans",color:"#123456"}}]}]}]},{type:"tableCell",content:[{type:"paragraph",content:[{type:"text",text:"Соседняя ячейка"}]}]}]}]}]}];
+ const long=await renderContractPdf(large,fixturePrintValues());assert.ok((long.toString("latin1").match(/\/Type \/Page\b/g)??[]).length>2);if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile('/tmp/editor-long-table.pdf',long);
 });

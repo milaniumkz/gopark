@@ -2,6 +2,7 @@ import "reflect-metadata";
 import test from "node:test";
 import assert from "node:assert/strict";
 import {randomUUID} from "node:crypto";
+import type {NestExpressApplication} from "@nestjs/platform-express";
 import {NestFactory} from "@nestjs/core";
 import {PrismaClient} from "@prisma/client";
 import {AppModule} from "../../app.module.js";
@@ -12,7 +13,8 @@ import {fixturePrintValues} from "./contract-print.fixture.js";
 
 test("HTTP contract creation and printing accept optional blank addresses and still reject missing required data",{skip:process.env.CONTRACT_PRINT_INTEGRATION!=="true"},async()=>{
  const url=new URL(process.env.DATABASE_URL!);assert.ok(["localhost","127.0.0.1"].includes(url.hostname)&&url.pathname.includes("test"));
- const db=new PrismaClient();const app=await NestFactory.create(AppModule,{logger:false});app.setGlobalPrefix("api");app.useGlobalPipes(new BasicValidationPipe());
+ const db=new PrismaClient();const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:["error"]});app.useBodyParser("json",{limit:"6mb"});app.setGlobalPrefix("api");app.useGlobalPipes(new BasicValidationPipe());
+ const templatesBefore=await db.contractDocumentTemplates.findUnique({where:{id:"default"}});
  const catalogBefore=await db.vehicleCatalog.findUnique({where:{id:"default"}});
  const suffix=randomUUID();let ownerId="",driverId="",carId="",contractId="",driverUserId:string|null=null;
  try{
@@ -20,6 +22,14 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const owner=await db.user.create({data:{firstName:"Тест",lastName:"Печать",phone:`owner-${suffix}`,passwordHash:"test-only-not-login",role:"owner",status:"active"}});ownerId=owner.id;
   const token=issueTokenPair(owner.id,"owner",0).accessToken;
   const request=(path:string,body?:unknown,method="POST",authenticated=true)=>fetch(`${base}/api/${path}`,{method,headers:{"content-type":"application/json",...(authenticated?{authorization:`Bearer ${token}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const templateDraft=await(await request("contract-templates",undefined,"GET")).json();
+  const act=templateDraft.documents.find((d:any)=>d.id==="handover");act.pages[0].content[0].attrs={blockWidth:50,textAlign:"right",lineHeight:1.1};
+  act.pages[0].content[0].content[0].marks=[{type:"underline"},{type:"textStyle",attrs:{fontSize:11,fontFamily:"DejaVu Sans",color:"#123456"}}];
+  act.pages[1].attrs={pageBreakBefore:false};
+  const preview=await request("contract-templates/preview",templateDraft);assert.equal(preview.status,201,await preview.clone().text());assert.equal(Buffer.from(await preview.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
+  const templateSave=await request("contract-templates",templateDraft);assert.equal(templateSave.status,201,await templateSave.clone().text());
+  const reopenedTemplates=await(await request("contract-templates",undefined,"GET")).json();assert.deepEqual(reopenedTemplates.documents.find((d:any)=>d.id==="handover").pages[0].content[0].attrs,act.pages[0].content[0].attrs);
+  assert.deepEqual(reopenedTemplates.documents.find((d:any)=>d.id==="handover").pages[0].content[0].content[0].marks,act.pages[0].content[0].content[0].marks);
   const catalog=await (await request("vehicle-catalog",undefined,"GET")).json();const make=catalog.makes.find((m:any)=>m.name==="BYD");const model=make.models.find((m:any)=>m.name==="E2");
   const specifications={vehicleCategory:"M1",vehiclePower:"70 кВт",vehicleUnladenMass:"1350 кг",vehicleCountry:"Китай",vehicleEngineType:"Электро"};
   const commonConfigured=await request("vehicle-catalog/change",{type:"model.specifications.set",makeId:make.id,modelId:model.id,year:null,specifications:{...specifications,vehiclePower:"60 кВт"}});assert.equal(commonConfigured.status,201);
@@ -74,6 +84,7 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   if(carId)await db.car.deleteMany({where:{id:carId}});
   await db.auditLog.deleteMany({where:{actorUserId:ownerId}});
   await db.user.deleteMany({where:{id:{in:[ownerId,driverUserId??"00000000-0000-0000-0000-000000000000"]}}});
+  if(templatesBefore)await db.contractDocumentTemplates.upsert({where:{id:"default"},create:{id:"default",data:templatesBefore.data as any},update:{data:templatesBefore.data as any}});else await db.contractDocumentTemplates.deleteMany({where:{id:"default"}});
   if(catalogBefore)await db.vehicleCatalog.upsert({where:{id:"default"},create:{id:"default",data:catalogBefore.data as any},update:{data:catalogBefore.data as any}});else await db.vehicleCatalog.deleteMany({where:{id:"default"}});
   await app.close();await db.$disconnect();
  }

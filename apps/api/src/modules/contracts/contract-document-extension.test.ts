@@ -33,3 +33,9 @@ test("registration and residence addresses are optional in print, but required i
  const legacy={...values};delete (legacy as any).driverLicenseNumber;delete (legacy as any).driverLicenseIssuedDate;
  assert.doesNotThrow(()=>validatePrintValues(legacy));
 });
+
+test("untouched legacy handover caption becomes a right block without overwriting custom alignment",()=>{
+ const legacy=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);const header=legacy.documents.find(d=>d.id==="handover")!.pages[0].content![0]!;delete header.attrs;
+ const upgraded=completeContractPrintTemplates(legacy);assert.equal(upgraded.documents.find(d=>d.id==="handover")!.pages[0].content![0]!.attrs?.blockWidth,50);assert.equal(header.attrs,undefined);
+ header.attrs={textAlign:"center"};const custom=completeContractPrintTemplates(legacy);assert.deepEqual(custom.documents.find(d=>d.id==="handover")!.pages[0].content![0]!.attrs,{textAlign:"center"});
+});

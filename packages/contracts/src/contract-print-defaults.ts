@@ -91,7 +91,13 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
 /** Add missing templates without replacing customer-edited documents. */
 export function completeContractPrintTemplates(saved:ContractPrintTemplateSet):ContractPrintTemplateSet{
   const order=["purchase","handover","service","supplement","obligations"];
-  return {revision:saved.revision,documents:order.map(id=>structuredClone(saved.documents.find(d=>d.id===id)??DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)!))};
+  return {revision:saved.revision,documents:order.map(id=>{
+    const document=structuredClone(saved.documents.find(d=>d.id===id)??DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)!);
+    const header=document.pages[0]?.content?.[0],baseHeader=DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)?.pages[0]?.content?.[0];
+    // Upgrade only the untouched legacy handover caption, preserving custom layouts.
+    if(id==="handover"&&header?.type==="paragraph"&&header.attrs?.blockWidth===undefined&&header.attrs?.textAlign==null&&JSON.stringify(header.content)===JSON.stringify(baseHeader?.content))header.attrs={...header.attrs,blockWidth:50,textAlign:"right"};
+    return document;
+  })};
 }
 
 DEFAULT_CONTRACT_PRINT_TEMPLATES.documents = completeContractPrintTemplates(DEFAULT_CONTRACT_PRINT_TEMPLATES).documents;

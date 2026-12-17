@@ -18,9 +18,22 @@ export function validatePrintTemplates(input: unknown): asserts input is Contrac
     if(!n || typeof n!=="object" || depth>12 || ++nodes>7000 || !allowed.has(n.type)) throw new BadRequestException("Недопустимая структура текста");
     if(n.text!==undefined && (typeof n.text!=="string" || n.text.length>20_000)) throw new BadRequestException("Слишком длинный текст");
     if(n.type==="printField" && !Object.hasOwn(CONTRACT_PRINT_FIELDS,String(n.attrs?.key))) throw new BadRequestException("Неизвестное подставляемое поле");
+    if(n.type==="orderedList"&&n.attrs?.start!==undefined&&(!Number.isInteger(n.attrs.start)||Number(n.attrs.start)<1||Number(n.attrs.start)>9999))throw new BadRequestException("Недопустимое начало нумерации");
     if(n.type==="heading" && ![1,2,3].includes(Number(n.attrs?.level))) throw new BadRequestException("Недопустимый заголовок");
     if(n.attrs?.textAlign && !["left","center","right","justify"].includes(String(n.attrs.textAlign))) throw new BadRequestException("Недопустимое выравнивание");
-    if(n.marks && (!Array.isArray(n.marks) || n.marks.some(m=>!["bold","italic"].includes(m.type)))) throw new BadRequestException("Недопустимый формат текста");
+    if(n.marks && (!Array.isArray(n.marks) || n.marks.some(m=>!["bold","italic","underline","strike","textStyle"].includes(m.type)))) throw new BadRequestException("Недопустимый формат текста");
+    for(const mark of n.marks??[]){
+      if(mark.type!=="textStyle"&&mark.attrs&&Object.keys(mark.attrs).length)throw new BadRequestException("Недопустимые свойства начертания");
+      if(mark.type==="textStyle")for(const [key,value] of Object.entries(mark.attrs??{})){
+        if(value===null)continue;
+        if(key==="fontFamily"&&["DejaVu Serif","DejaVu Sans"].includes(String(value)))continue;
+        if(key==="fontSize"&&typeof value==="number"&&Number.isFinite(value)&&value>=8&&value<=36)continue;
+        if(["color","backgroundColor"].includes(key)&&typeof value==="string"&&/^#[0-9a-f]{6}$/i.test(value))continue;
+        throw new BadRequestException("Недопустимый размер или цвет шрифта");
+      }
+    }
+    for(const [key,min,max]of [["blockWidth",40,100],["indent",0,144],["lineHeight",1,2],["spaceAfter",0,36]] as const){const v=n.attrs?.[key];if(v!==undefined&&(typeof v!=="number"||!Number.isFinite(v)||v<min||v>max))throw new BadRequestException("Недопустимые параметры абзаца");}
+    if(n.attrs?.pageBreakBefore!==undefined&&typeof n.attrs.pageBreakBefore!=="boolean")throw new BadRequestException("Недопустимый разрыв страницы");
     if(n.content!==undefined && !Array.isArray(n.content)) throw new BadRequestException("Некорректный текст");
     for(const c of n.content??[])visit(c,depth+1);
     const children=n.content??[];
@@ -29,7 +42,8 @@ export function validatePrintTemplates(input: unknown): asserts input is Contrac
     if(["bulletList","orderedList"].includes(n.type)&&children.some(c=>c.type!=="listItem"))throw new BadRequestException("Некорректный список");
     if(["listItem","tableCell","tableHeader"].includes(n.type)&&children.some(c=>!["paragraph","heading","bulletList","orderedList"].includes(c.type)))throw new BadRequestException("Некорректный текст ячейки");
     if(n.type==="doc" && (n.content??[]).some(c=>!["paragraph","heading","bulletList","orderedList","table"].includes(c.type))) throw new BadRequestException("Некорректные блоки страницы");
-    if(n.type==="table" && (n.content??[]).some(r=>r.type!=="tableRow" || r.content?.length!==2 || r.content.some(c=>!["tableCell","tableHeader"].includes(c.type) || c.attrs?.colspan && c.attrs.colspan!==1 || c.attrs?.rowspan && c.attrs.rowspan!==1))) throw new BadRequestException("Таблица должна содержать две колонки без объединения ячеек");
+    if(n.type==="table"&&(n.content??[]).some(r=>r.content?.length!==n.content?.[0]?.content?.length))throw new BadRequestException("Число колонок должно совпадать во всех строках");
+    if(n.type==="table" && (n.content??[]).some(r=>r.type!=="tableRow" || !r.content?.length || r.content.length>6 || r.content.some(c=>!["tableCell","tableHeader"].includes(c.type) || c.attrs?.colspan && c.attrs.colspan!==1 || c.attrs?.rowspan && c.attrs.rowspan!==1))) throw new BadRequestException("Таблица должна содержать от одной до шести колонок без объединения ячеек");
   }
   for(const base of DEFAULT_CONTRACT_PRINT_TEMPLATES.documents) {
     const docs=set.documents.filter(d=>d.id===base.id);const doc=docs[0];
