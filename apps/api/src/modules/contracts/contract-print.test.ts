@@ -2,16 +2,16 @@ import { fixturePrintValues } from "./contract-print.fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import { CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, type ContractPrintValues } from "@gopark/contracts";
+import { CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, requiredContractPrintFields, type ContractPrintValues } from "@gopark/contracts";
 import { printFieldCounts, validatePrintTemplates } from "./contract-templates.service.js";
 import { printNodeText, renderContractPdf } from "./contract-pdf.js";
 import { validatePrintValues } from "./contract-print.service.js";
 
 
-test("editable legal text preserves all substitution fields, rejects unknown fields and unsafe structure",()=>{
+test("editable legal text allows field removal and still rejects unknown fields and unsafe structure",()=>{
   const original=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);validatePrintTemplates(original);
   const draft=structuredClone(original);draft.documents[0].pages[0].content!.push({type:"paragraph",content:[{type:"text",text:"Добавленный пункт договора."}]});validatePrintTemplates(draft);
-  const missing=structuredClone(original);missing.documents[0].pages[0].content=missing.documents[0].pages[0].content!.slice(1);assert.throws(()=>validatePrintTemplates(missing),/подставляемое поле/);
+  const missing=structuredClone(original);missing.documents[0].pages[0].content=missing.documents[0].pages[0].content!.slice(1);assert.doesNotThrow(()=>validatePrintTemplates(missing));
   const unknown=structuredClone(original);unknown.documents[0].pages[0].content!.push({type:"printField",attrs:{key:"userPassword"}});assert.throws(()=>validatePrintTemplates(unknown),/Неизвестное/);
   const unsafe=structuredClone(original);unsafe.documents[0].pages[0].content!.push({type:"script",text:"x"});assert.throws(()=>validatePrintTemplates(unsafe),/структура/);
   assert.equal(original.documents.reduce((n,d)=>n+d.pages.length,0),18);
@@ -36,7 +36,7 @@ test("clean PDF flows source sections into A4 text pages without scanned image o
   if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile(process.env.CONTRACT_PRINT_SAMPLE_PATH,pdf);
 });
 
-test("Word-style formatting and paragraph layout validate without weakening protected fields",()=>{
+test("Word-style formatting and paragraph layout reject unsafe values",()=>{
  const draft=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);
  draft.documents[0].pages[0].content!.push({type:"paragraph",attrs:{blockWidth:50,textAlign:"right",indent:18,lineHeight:1.5,spaceAfter:6,pageBreakBefore:true},content:[{type:"text",text:"Справа",marks:[{type:"underline"},{type:"strike"},{type:"textStyle",attrs:{fontFamily:"DejaVu Sans",fontSize:14,color:"#123456",backgroundColor:"#fff29a"}}]}]});
  assert.doesNotThrow(()=>validatePrintTemplates(draft));
@@ -52,4 +52,16 @@ test("continuous source sections, explicit page breaks and split table rows reta
  const manual=structuredClone(templates);manual.documents[0].pages[1].attrs={pageBreakBefore:true};const split=await renderContractPdf(manual,fixturePrintValues());assert.equal((split.toString("latin1").match(/\/Type \/Page\b/g)??[]).length,2);
  const large=structuredClone(templates);large.documents[0].pages=[{type:"doc",content:[{type:"table",content:[{type:"tableRow",content:[{type:"tableCell",content:[{type:"paragraph",content:[{type:"text",text:"Длинная строка таблицы. ".repeat(700),marks:[{type:"bold"},{type:"underline"},{type:"strike"},{type:"textStyle",attrs:{fontSize:12,fontFamily:"DejaVu Sans",color:"#123456"}}]}]}]},{type:"tableCell",content:[{type:"paragraph",content:[{type:"text",text:"Соседняя ячейка"}]}]}]}]}]}];
  const long=await renderContractPdf(large,fixturePrintValues());assert.ok((long.toString("latin1").match(/\/Type \/Page\b/g)??[]).length>2);if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile('/tmp/editor-long-table.pdf',long);
+});
+
+test("supplement title can omit its number and insert any known field without restoring removed tokens",async()=>{
+ const draft=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);const supplement=draft.documents.find(d=>d.id==="supplement")!;
+ supplement.pages[0].content![0]={type:"heading",attrs:{level:1},content:[{type:"text",text:"ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ"}]};
+ assert.doesNotThrow(()=>validatePrintTemplates(draft));assert.ok(!requiredContractPrintFields(draft).includes("supplementNumber"));
+ const values=fixturePrintValues();delete (values as Partial<ContractPrintValues>).supplementNumber;assert.doesNotThrow(()=>validatePrintValues(values,draft));
+ assert.equal(printNodeText(supplement.pages[0].content![0]!,values),"ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ");
+ supplement.pages[0].content!.push({type:"paragraph",content:[{type:"printField",attrs:{key:"vehicleVin"}},{type:"text",text:" / "},{type:"printField",attrs:{key:"signedDate"}}]});
+ assert.doesNotThrow(()=>validatePrintTemplates(draft));assert.equal(printNodeText(supplement.pages[0].content!.at(-1)!,values),`${values.vehicleVin} / 04.12.2026`);
+ const pdf=await renderContractPdf({...draft,documents:[supplement]},values);assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
+ if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile("/tmp/fields-supplement.pdf",pdf);
 });

@@ -70,3 +70,5 @@
 .editor-sheet .tiptap [data-page-break="true"] {border-top:2px dashed #91b7ef;padding-top:12px;}
 .editor-search {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
 .editor-search input {min-width:0;flex:1 1 160px;}
+.editor-toolbar select[aria-label="Подставляемое значение"] {width:260px;max-width:100%;}
+.editor-toolbar label:has(select[aria-label="Подставляемое значение"]) {flex-wrap:wrap;max-width:100%;}

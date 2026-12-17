@@ -8,18 +8,15 @@ import Table from "@tiptap/extension-table";
 import TableRow from "@tiptap/extension-table-row";
 import TableHeader from "@tiptap/extension-table-header";
 import TableCell from "@tiptap/extension-table-cell";
-import { Plugin } from "@tiptap/pm/state";
-import type { Node as ProseNode } from "@tiptap/pm/model";
 import { CONTRACT_PRINT_FIELDS, type PrintNode } from "@gopark/contracts";
-function fieldMap(doc:ProseNode){const keys:string[]=[];doc.descendants(node=>{if(node.type.name==="printField")keys.push(node.attrs.key);});return keys.sort().join("|");}
 const PrintField=Node.create({
   name:"printField",group:"inline",inline:true,atom:true,selectable:true,
   addAttributes(){return{key:{default:""}};},
-  parseHTML(){return[{tag:"span[data-print-field]",getAttrs:el=>({key:(el as HTMLElement).dataset.printField})}];},
+  parseHTML(){return[{tag:"span[data-print-field]",getAttrs:el=>{const key=(el as HTMLElement).dataset.printField;return key&&Object.hasOwn(CONTRACT_PRINT_FIELDS,key)?{key}:false;}}];},
   renderHTML({node,HTMLAttributes}){return["span",mergeAttributes(HTMLAttributes,{"data-print-field":node.attrs.key,class:"print-field-token",contenteditable:"false"}),CONTRACT_PRINT_FIELDS[node.attrs.key as keyof typeof CONTRACT_PRINT_FIELDS]??"Данные договора"];},
-  addProseMirrorPlugins(){return[new Plugin({filterTransaction:(tr,state)=>!tr.docChanged||fieldMap(tr.doc)===fieldMap(state.doc)})];},
 });
 export function ContractTemplateEditor({content,onChange,readOnly=false}:{content:PrintNode;onChange:(value:PrintNode)=>void;readOnly?:boolean}){
+  const [field,setField]=useState("");
   const [search,setSearch]=useState(""),[replacement,setReplacement]=useState(""),[searchMessage,setSearchMessage]=useState("");
   const editor=useEditor({extensions:[StarterKit.configure({heading:{levels:[1,2,3]},code:false,codeBlock:false,blockquote:false,horizontalRule:false}),TextAlign.configure({types:["heading","paragraph"]}),BlockLayout,TextStyle,Underline,Table.configure({resizable:false}),TableRow,TableHeader,TableCell,PrintField],content,editable:!readOnly,onUpdate:({editor:e})=>onChange(e.getJSON() as PrintNode),editorProps:{attributes:{"aria-label":"Текст шаблона договора",role:"textbox","aria-multiline":"true"}}});
   if(!editor)return null;
@@ -32,7 +29,10 @@ export function ContractTemplateEditor({content,onChange,readOnly=false}:{conten
   }
   const tableColumns=(()=>{const {$from}=editor.state.selection;for(let depth=$from.depth;depth>0;depth--){const node=$from.node(depth);if(node.type.name==="table")return node.firstChild?.childCount??0;}return 0;})();
   const block=(attrs:Record<string,unknown>)=>editor.chain().focus().updateAttributes(editor.isActive("heading")?"heading":"paragraph",attrs).run();
-  return <><p className="panel-note">Выделите нужные абзацы. «Блок справа» размещает реквизиты в правой половине листа. Разделы печатаются подряд; новый лист задаётся явно. Синие поля нельзя удалить.</p><div className="editor-toolbar" role="toolbar" aria-label="Форматирование текста">
+  return <><p className="panel-note">Выделите нужные абзацы. «Блок справа» размещает реквизиты в правой половине листа. Разделы печатаются подряд; новый лист задаётся явно. Синие поля можно удалить клавишей Delete или заменить значением из списка. При печати CRM подставит актуальные данные.</p><div className="editor-toolbar" role="toolbar" aria-label="Форматирование текста">
+    <label>Подставляемое значение <select aria-label="Подставляемое значение" disabled={readOnly} value={field} onChange={e=>setField(e.target.value)}><option value="">Выберите значение…</option>{Object.entries(CONTRACT_PRINT_FIELDS).sort((a,b)=>a[1].localeCompare(b[1],"ru")).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+    {action("Вставить поле",()=>editor.chain().focus().insertContent({type:"printField",attrs:{key:field},marks:(editor.state.storedMarks??editor.state.selection.$from.marks()).map(mark=>({type:mark.type.name,attrs:mark.attrs}))}).run(),false,!!field)}
+    {action("Удалить поле",()=>editor.chain().focus().deleteSelection().run(),false,editor.isActive("printField"))}
     {action("Жирный",()=>editor.chain().focus().toggleBold().run(),editor.isActive("bold"))}
     {action("Подчёркнутый",()=>editor.chain().focus().toggleMark("underline").run(),editor.isActive("underline"))}
     {action("Зачёркнутый",()=>editor.chain().focus().toggleStrike().run(),editor.isActive("strike"))}
