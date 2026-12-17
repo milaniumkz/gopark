@@ -155,7 +155,7 @@ export const ADDITIONAL_CONTRACT_DOCUMENTS:ContractPrintTemplate[]=[{id:"purchas
   ),
  ]},{id:"handover",title:"Акт приёма-передачи автомобиля",pages:[
   page(
-    p("Приложение № 1 к Договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
+    {...p("Приложение № 1 к Договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),attrs:{blockWidth:50,textAlign:"right"}},
     h("Акт приёма-передачи транспортного средства",1),
     p("г. Бишкек                                      {{signedDate}}"),
     p("{{sellerName}}, ИНН {{sellerInn}}, Регистрационный номер {{sellerRegistration}}, ОКПО {{sellerOkpo}}, в лице {{representativeName}}, {{representativeDocument}}, выдан {{representativeIssuer}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемый в дальнейшем «Продавец», с одной стороны, и Гражданин Кыргызской Республики {{driverName}}"+", именуемый в дальнейшем «Покупатель», с другой стороны, подписали настоящий Акт о нижеследующем:"),

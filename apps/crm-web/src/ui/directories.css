@@ -58,3 +58,15 @@
 .directories-page .vehicle-catalog-list {margin-top:14px;}
 .directories-page form .button {margin-top:16px;}
 .print-dialog .button {display:inline-flex;align-items:center;text-decoration:none;}
+/* Document controls remain outside the editable sheet. */
+.editor-toolbar label {display:flex;align-items:center;gap:5px;font-size:12px;}
+.editor-toolbar :is(select,input) {padding:5px;min-height:30px;}
+.editor-toolbar input[type="color"] {width:35px;height:30px;}
+.editor-sheet .tiptap {font-size:10pt;line-height:1.28;}
+.editor-sheet .tiptap p {margin-bottom:3pt;}
+.editor-sheet .tiptap h1 {font-size:12pt;}
+.editor-sheet .tiptap h2 {font-size:10.5pt;}
+.editor-sheet .tiptap h3 {font-size:10pt;}
+.editor-sheet .tiptap [data-page-break="true"] {border-top:2px dashed #91b7ef;padding-top:12px;}
+.editor-search {display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:12px;}
+.editor-search input {min-width:0;flex:1 1 160px;}

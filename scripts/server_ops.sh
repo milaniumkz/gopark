@@ -17,6 +17,13 @@ case "$OPERATION" in
     df -i "$BASE"
     docker system df
     ;;
+  prune-dangling-images)
+    # Default image prune removes only untagged images not used by any container.
+    # Keep recent build intermediates; all tagged release/rollback images remain.
+    df -h "$BASE"
+    docker image prune --force --filter 'until=168h'
+    df -h "$BASE"
+    ;;
   prune-build-cache|prune-build-cache-small)
     build_cache_limit=2GB
     build_cache_options=()

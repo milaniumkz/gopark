@@ -17,7 +17,7 @@ export type ContractPrintValues = Record<ContractPrintField, string>;
 export const REPRESENTATIVE_PROFILE_FIELDS = ["representativeDocument","representativeIssuer","authorityNumber","authorityDate"] as const;
 export type RepresentativePrintProfile = Pick<ContractPrintValues, typeof REPRESENTATIVE_PROFILE_FIELDS[number]>;
 export type ContractPrintEditableFields = Omit<ContractPrintValues, "contractNumber" | "contractDate" | "representativeName" | "vehicleMakeModel" | "vehiclePlate" | "reimbursement" | "vehicleVin" | "principalAmount" | "principalAmountWords" | "dailyPayment" | "dailyPaymentWords" | "contractTerm">;
-export type PrintNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: {type:string}[]; content?: PrintNode[] };
+export type PrintNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: {type:string;attrs?:Record<string,unknown>}[]; content?: PrintNode[] };
 export type ContractPrintTemplate = { id: "purchase" | "handover" | "supplement" | "obligations" | "service"; title: string; pages: PrintNode[] };
 export type ContractPrintTemplateSet = { revision: string; documents: ContractPrintTemplate[] };
 export function requiredContractPrintFields(templates:ContractPrintTemplateSet):ContractPrintField[]{
