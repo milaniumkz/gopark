@@ -249,6 +249,34 @@ import{createRequire}from"node:module";import{randomUUID}from"node:crypto";const
 JS
     echo "Delivery retry backup: $BACKUP"
     ;;
+  driver-overdue-diagnostic)
+    docker exec -i -e DRIVER_PHONE gopark-api node --input-type=module <<'JS'
+import {createRequire} from "node:module";
+const require=createRequire(import.meta.url);
+const {PrismaClient}=require("./apps/api/node_modules/@prisma/client");
+const {DriverStatusRequestPolicyService}=await import("./apps/api/dist/apps/api/src/modules/mobile-read/driver-status-request-policy.service.js");
+const db=new PrismaClient();
+const policy=new DriverStatusRequestPolicyService();
+const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bishkek",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const monthStart=new Date(`${today.slice(0,7)}-01T00:00:00+06:00`);
+try {
+ const contracts=await db.contract.findMany({where:{status:"active"},select:{id:true,driverId:true,contractNumber:true,obligations:{where:{type:"installment"},orderBy:{dueDate:"asc"},select:{amount:true,paidAmount:true,dueDate:true,deferredUntil:true,metadata:true}},driver:{select:{phone:true}}}});
+ const candidates=[];
+ for(const c of contracts){
+  if(process.env.DRIVER_PHONE&&!c.driver.phone.replace(/\D/g,"").endsWith(process.env.DRIVER_PHONE))continue;
+  const open=c.obligations.filter(o=>Number(o.amount)>Number(o.paidAmount));
+  const first=open[0];
+  if(!process.env.DRIVER_PHONE&&(!first||Number(first.amount)-Number(first.paidAmount)!==200))continue;
+  const balances=await db.driverCreditBalance.findMany({where:{driverId:c.driverId},select:{amount:true}});
+  const credit=balances.reduce((sum,b)=>sum+Number(b.amount),0);
+  const effective=await policy.getEffectiveDebtPolicy(c.driverId,today,credit);
+  const paid=await db.payment.aggregate({where:{driverId:c.driverId,status:"succeeded",createdAt:{gte:monthStart}},_count:true,_sum:{amount:true}});
+  candidates.push({contractNumber:c.contractNumber,phoneLast4:c.driver.phone.replace(/\D/g,"").slice(-4),firstRemaining:first?Number(first.amount)-Number(first.paidAmount):0,firstDue:first?.dueDate.toISOString().slice(0,10)??null,totalOverdue:effective.overdueDebt,overdueFrom:effective.overdueSinceDate,overdueThrough:effective.overdueUntilDate,creditBalance:credit,paymentsThisMonth:paid._count,paidThisMonth:Number(paid._sum.amount??0)});
+ }
+ console.log(JSON.stringify({asOfDate:today,candidates}));
+}catch(error){console.error(error.message);process.exitCode=1;}finally{await db.$disconnect();process.exit(process.exitCode??0);}
+JS
+    ;;
   driver-payment-diagnostic)
     test -n "${DRIVER_SEARCH:-}"
     docker exec -i -e DRIVER_SEARCH gopark-api node --input-type=module <<'JS'
