@@ -12,6 +12,11 @@ compose() {
 }
 
 case "$OPERATION" in
+  release-space-diagnostic)
+    df -h "$BASE"
+    du -sh "$BASE/gopark-releases" "$BASE/backups" "$CONFIG_DIR"
+    docker image ls --no-trunc --filter 'reference=gopark*' --format '{{.Repository}}|{{.Tag}}|{{.ID}}|{{.CreatedAt}}|{{.Size}}'
+    ;;
   disk-diagnostic)
     df -h "$BASE"
     df -i "$BASE"
