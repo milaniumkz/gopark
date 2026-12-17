@@ -54,7 +54,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download codex-training-transfer-20261217 --repo "$GITHUB_REPOSITORY" --pattern training-bundle.tgz --dir /tmp/editor-training-transfer
+          mkdir -p /tmp/editor-training-transfer
+          gh api -H "Accept: application/vnd.github.raw" "repos/$GITHUB_REPOSITORY/git/blobs/f72965a232e3c886cd0f867172663855cf39315e" > /tmp/editor-training-transfer/training-bundle.tgz
           scp -o ConnectTimeout=20 -o ServerAliveInterval=15 -i ~/.ssh/id_ed25519 -P "${{ secrets.PROD_SSH_PORT }}" /tmp/editor-training-transfer/training-bundle.tgz "${{ secrets.PROD_SSH_USER }}@${{ secrets.PROD_SSH_HOST }}:/tmp/gopark-editor-training-20261217.tgz"
       - name: Run operation
         env:
