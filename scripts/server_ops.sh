@@ -22,6 +22,8 @@ case "$OPERATION" in
     # Keep recent build intermediates; all tagged release/rollback images remain.
     df -h "$BASE"
     docker image prune --force --filter 'until=168h'
+    # Reclaim only unused build cache; retain all tagged and running images.
+    docker builder prune --all --force --keep-storage 64MB
     df -h "$BASE"
     ;;
   prune-build-cache|prune-build-cache-small)
