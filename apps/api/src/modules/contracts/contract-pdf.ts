@@ -17,11 +17,12 @@ export function printNodeText(node:PrintNode,values:ContractPrintValues):string 
 export async function renderContractPdf(templates:ContractPrintTemplateSet, values:ContractPrintValues):Promise<Buffer>{
   const fontDir=[resolve(process.cwd(),"apps/api/assets/fonts"),resolve(process.cwd(),"assets/fonts")].find(p=>existsSync(resolve(p,"DejaVuSerif.ttf")));
   if(!fontDir)throw new Error("Не найден шрифт печатных документов");
-  const doc=new PDFDocument({size:"A4",margin:40,autoFirstPage:false,bufferPages:true,info:{Title:`Документы по договору № ${values.contractNumber}`,Author:values.representativeName,Creator:"GoPark CRM"}});
+  const twoCentimeters=2*72/2.54,top=40,right=40;
+  const doc=new PDFDocument({size:"A4",margins:{top,right,bottom:twoCentimeters,left:twoCentimeters},autoFirstPage:false,bufferPages:true,info:{Title:`Документы по договору № ${values.contractNumber}`,Author:values.representativeName,Creator:"GoPark CRM"}});
   for(const [name,file]of Object.entries({regular:"DejaVuSerif.ttf",bold:"DejaVuSerif-Bold.ttf",italic:"DejaVuSerif-Italic.ttf",boldItalic:"DejaVuSerif-BoldItalic.ttf",sans:"DejaVuSans.ttf",sansBold:"DejaVuSans-Bold.ttf",sansItalic:"DejaVuSans-Oblique.ttf",sansBoldItalic:"DejaVuSans-BoldOblique.ttf"}))doc.registerFont(name,resolve(fontDir,file));
   const chunks:Buffer[]=[];
   const output=new Promise<Buffer>((done,fail)=>{doc.on("data",c=>chunks.push(c));doc.on("end",()=>done(Buffer.concat(chunks)));doc.on("error",fail);});
-  const margin=40,width=515.28,bottom=801.89;
+  const margin=twoCentimeters,width=595.28-margin-right,bottom=841.89-twoCentimeters;
   function runs(n:PrintNode):Run[]{
     if(["text","printField","hardBreak"].includes(n.type))return[{text:printNodeText(n,values),bold:!!n.marks?.some(m=>m.type==="bold"),italic:!!n.marks?.some(m=>m.type==="italic"),underline:n.marks?.some(m=>m.type==="underline"),strike:n.marks?.some(m=>m.type==="strike"),size:Number(n.marks?.find(m=>m.type==="textStyle")?.attrs?.fontSize)||undefined,color:String(n.marks?.find(m=>m.type==="textStyle")?.attrs?.color??"#000000"),family:n.marks?.find(m=>m.type==="textStyle")?.attrs?.fontFamily as string|undefined,background:n.marks?.find(m=>m.type==="textStyle")?.attrs?.backgroundColor as string|undefined}];
     return(n.content??[]).flatMap(runs);
@@ -85,7 +86,7 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     doc.fillColor("#000000");doc.x=margin;doc.y=y+line.height;
   }
   function paragraph(n:PrintNode,x=margin,w=width,size=10,forceBold=false){
-    if(n.attrs?.pageBreakBefore&&doc.y>margin+.1)doc.addPage();
+    if(n.attrs?.pageBreakBefore&&doc.y>top+.1)doc.addPage();
     const fraction=Number(n.attrs?.blockWidth??100)/100,indent=Math.min(Number(n.attrs?.indent??0),Math.max(0,w*fraction-48));
     x+=w*(1-fraction)+indent;w=w*fraction-indent;
     const line=placeAndDate(n);
@@ -99,7 +100,7 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     }
     const lines=layout(n,w,size,forceBold);
     // Split long paragraphs naturally instead of moving the entire block to the next sheet.
-    if(n.type==="heading"&&doc.y+lines.reduce((h,l)=>h+l.height,0)+16>bottom&&doc.y>margin)doc.addPage();
+    if(n.type==="heading"&&doc.y+lines.reduce((h,l)=>h+l.height,0)+16>bottom&&doc.y>top)doc.addPage();
     for(const line of lines){if(doc.y+line.height>bottom)doc.addPage();drawLine(line,x,w,doc.y);}
     doc.y+=Number(n.attrs?.spaceAfter??(n.type==="heading"?4:3));
   }
@@ -140,7 +141,7 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     paragraph(n,margin+indent,width-indent);
   }
   try{
-    for(const template of templates.documents){doc.addPage();for(const [index,page] of template.pages.entries()){if(index>0&&page.attrs?.pageBreakBefore&&doc.y>margin+.1)doc.addPage();for(const n of page.content??[])block(n);}}
+    for(const template of templates.documents){doc.addPage();for(const [index,page] of template.pages.entries()){if(index>0&&page.attrs?.pageBreakBefore&&doc.y>top+.1)doc.addPage();for(const n of page.content??[])block(n);}}
     const range=doc.bufferedPageRange();
     for(let i=range.start;i<range.start+range.count;i++){
       doc.switchToPage(i);const oldBottom=doc.page.margins.bottom;doc.page.margins.bottom=0;doc.font("regular").fontSize(8).fillColor("#555555").text(`${i+1} / ${range.count}`,40,815,{width:515,align:"right",lineBreak:false});doc.page.margins.bottom=oldBottom;
