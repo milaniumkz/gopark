@@ -12,6 +12,65 @@ compose() {
 }
 
 case "$OPERATION" in
+  prune-duplicate-release-downloads)
+    # Remove only byte-identical public download copies in old source releases.
+    # Current/prepared/latest five releases, images, backups and volumes stay intact.
+    python3 - "$BASE" "$APP_DIR" <<'CLEANPY'
+from pathlib import Path
+import sys,hashlib,shutil,re
+base=Path(sys.argv[1]).resolve();root=base/'gopark-releases';current=Path(sys.argv[2]).resolve()
+assert root.resolve().parent==base
+releases=[p for p in root.iterdir() if p.is_dir() and not p.is_symlink() and re.fullmatch('[0-9a-f]{40}',p.name)]
+keep=set(sorted(releases,key=lambda p:p.stat().st_mtime,reverse=True)[:5])|{current,root/'74ba4be235f557da50454d350891919b901f34cd'}
+names=['gopark-driver.apk','gopark-manager.apk','gopark-driver.zip','gopark-manager.zip','brigadir-screenshots.zip']
+def digest(p):
+ h=hashlib.sha256()
+ with p.open('rb') as f:
+  for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
+ return h.digest()
+reference={n:(current/n) for n in names if (current/n).is_file() and not (current/n).is_symlink()}
+hashes={n:digest(p) for n,p in reference.items()};removed=0;bytes_removed=0
+for release in sorted(releases,key=lambda p:p.stat().st_mtime):
+ if release in keep:continue
+ for name,source in reference.items():
+  if shutil.disk_usage(base).free>=2*1024**3:break
+  target=release/name
+  if target.is_file() and not target.is_symlink() and target.stat().st_size==source.stat().st_size and digest(target)==hashes[name]:
+   size=target.stat().st_size;target.unlink();removed+=1;bytes_removed+=size
+print({'removedDuplicateFiles':removed,'duplicateBytes':bytes_removed,'freeBytes':shutil.disk_usage(base).free})
+CLEANPY
+    df -h "$BASE"
+    ;;
+  resume-editor-release)
+    # Resume only the exact release that passed CI and stopped before switching.
+    SHA=74ba4be235f557da50454d350891919b901f34cd
+    test "$(cat "$BASE/gopark-current-sha")" = dc3b85ee083dbc1adf7cb297c1d45bb86aba5d83
+    RELEASE_DIR="$BASE/gopark-releases/$SHA"
+    PREVIOUS_DIR=$(readlink -f "$CURRENT")
+    ORIGINAL_BACKUP=$(find "$BASE/backups" -maxdepth 1 -type d -name "gopark-$SHA-2026*" | sort | tail -n 1)
+    test -n "$ORIGINAL_BACKUP"
+    test "$(cat "$ORIGINAL_BACKUP/previous-directory")" = "$PREVIOUS_DIR"
+    test -f "$RELEASE_DIR/release-images.yml"
+    test "$(df -Pk "$BASE" | awk 'NR==2 {print $4}')" -ge 524288
+    exec 9>/tmp/gopark-production-deploy.lock
+    flock -n 9
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health > /dev/null
+    docker image inspect "gopark-api:$SHA" "gopark-crm-web:$SHA" > /dev/null
+    for service in api worker crm-web; do docker image inspect "$(cat "$ORIGINAL_BACKUP/$service-image")" > /dev/null; done
+    BACKUP_DIR="$BASE/backups/gopark-$SHA-resume-$(date -u +%Y%m%dT%H%M%SZ)"
+    mkdir -m 700 "$BACKUP_DIR"
+    docker exec gopark-postgres pg_dump -U gopark gopark | gzip > "$BACKUP_DIR/database.sql.gz"
+    gzip -t "$BACKUP_DIR/database.sql.gz"
+    test -s "$BACKUP_DIR/database.sql.gz"
+    tar -czf "$BACKUP_DIR/configuration.tgz" -C "$CONFIG_DIR" .env secrets
+    tar -tzf "$BACKUP_DIR/configuration.tgz" > /dev/null
+    cp "$ORIGINAL_BACKUP/rollback.yml" "$ORIGINAL_BACKUP/previous-directory" "$ORIGINAL_BACKUP/previous-sha" "$BACKUP_DIR/"
+    for service in api worker crm-web; do cp "$ORIGINAL_BACKUP/$service-image" "$BACKUP_DIR/"; done
+    cd "$RELEASE_DIR"
+    compose=(docker compose -p gopark --env-file "$CONFIG_DIR/.env" -f docker-compose.server.yml -f release-images.yml)
+    # Reuse the checked migration, switch, health and rollback implementation.
+    source <(sed -n '/^# Resolve all runtime contracts/,$p' "$RELEASE_DIR/scripts/deploy_checked_release.sh")
+    ;;
   release-space-diagnostic)
     df -h "$BASE"
     du -sh "$BASE/gopark-releases" "$BASE/backups" "$CONFIG_DIR"
