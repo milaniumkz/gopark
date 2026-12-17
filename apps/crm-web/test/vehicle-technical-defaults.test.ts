@@ -17,3 +17,12 @@ test("print requirements follow selected documents and never require optional ad
  assert.deepEqual(keys,["driverLicenseNumber","driverLicenseIssuedDate","driverName"]);
  assert.ok(!keys.includes("vehicleCountry"));
 });
+
+test("catalog constants are selected by make/model/year and never include VIN or registration data",async()=>{
+ const {vehicleCatalogTechnicalDefaults}=await import("@gopark/contracts");
+ const catalog={makes:[{id:"make",name:"BYD",models:[{id:"model",name:"E2",specifications:{vehicleCategory:"M1",vehiclePower:"70",vehicleCountry:"Китай",vehicleChassisBody:"FORBIDDEN"} as any,yearSpecifications:{"2024":{vehiclePower:"100"}}}]}]};
+ assert.deepEqual(vehicleCatalogTechnicalDefaults(catalog,"BYD","E2","2024"),{vehicleCategory:"M1",vehiclePower:"100",vehicleCountry:"Китай"});
+ assert.equal(vehicleCatalogTechnicalDefaults(catalog,"BYD","E2","2022").vehiclePower,"70");
+ assert.deepEqual(vehicleCatalogTechnicalDefaults(catalog,"BYD","Han","2024"),{});
+ assert.deepEqual(vehicleCatalogTechnicalDefaults(catalog,"BYD","E2",""),{});
+});

@@ -394,7 +394,7 @@ export function VehicleDetailPage() {
                     ))}
                   </select>
                   <input value={editProductionYear} onChange={(event) => setEditProductionYear(event.target.value)} placeholder="Год выпуска" inputMode="numeric" />
-                  <VehicleTechnicalFields make={editMake} model={editModel} year={editProductionYear} value={editCarPrintProfile} onChange={setEditCarPrintProfile} autoFill={false}/>
+                  <VehicleTechnicalFields make={editMake} model={editModel} year={editProductionYear} vin={editVin} value={editCarPrintProfile} onChange={setEditCarPrintProfile} preserveInitial={true}/>
 
                   <input value={editMileage} onChange={(event) => setEditMileage(event.target.value)} placeholder="Пробег" inputMode="numeric" />
                   <input value={editColor} onChange={(event) => setEditColor(event.target.value)} placeholder="Цвет" />

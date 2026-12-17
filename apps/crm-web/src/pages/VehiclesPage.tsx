@@ -1059,7 +1059,7 @@ export function VehiclesPage() {
                   placeholder="Год выпуска"
                   inputMode="numeric"
                 />
-                  <VehicleTechnicalFields make={make} model={model} year={productionYear} value={vehiclePrintProfile} onChange={setVehiclePrintProfile}/>
+                  <VehicleTechnicalFields make={make} model={model} year={productionYear} vin={vin} value={vehiclePrintProfile} onChange={setVehiclePrintProfile}/>
 
                 <input value={mileage} onChange={(e) => setMileage(e.target.value)} placeholder="Пробег" inputMode="numeric" />
                 <input value={color} onChange={(e) => setColor(e.target.value)} placeholder="Цвет" />

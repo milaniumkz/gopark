@@ -1,4 +1,7 @@
-import { ConflictException, Injectable } from "@nestjs/common";
+import {normalizeVehiclePrintProfile} from "../../common/contracts/vehicle-print-profile.js";
+import {VehicleCatalogService} from "../vehicle-catalog/vehicle-catalog.service.js";
+import {vehicleCatalogTechnicalDefaults,VEHICLE_TECHNICAL_FIELDS} from "@gopark/contracts";
+import { ConflictException, Injectable, Optional } from "@nestjs/common";
 import type { VehicleDetail, VehicleListItem } from "@gopark/contracts";
 import { makeCarRepository } from "../../common/application/repository.factory.js";
 import type { CarRepository } from "../../common/repositories/index.js";
@@ -15,7 +18,7 @@ function isUuid(value: string): boolean {
 export class CarsService {
   private readonly repository: CarRepository = makeCarRepository();
 
-  constructor(private readonly auditLogService: AuditLogService) {}
+  constructor(private readonly auditLogService: AuditLogService,@Optional() private readonly catalog?:VehicleCatalogService) {}
 
   async list(): Promise<VehicleListItem[]> {
     return this.repository.list();
@@ -34,6 +37,9 @@ export class CarsService {
   }
 
   async create(input: CreateCarDto, currentUser?: RequestUser | null): Promise<VehicleListItem> {
+    input={...input,printProfile:normalizeVehiclePrintProfile(input.printProfile)};
+    const defaults=vehicleCatalogTechnicalDefaults(await this.catalog?.get(),input.make,input.model,String(input.productionYear??""));
+    input={...input,printProfile:{...defaults,...Object.fromEntries(Object.entries(input.printProfile??{}).filter(([,value])=>typeof value==="string"&&value.trim())),vehicleChassisBody:input.printProfile?.vehicleChassisBody?.trim()||input.vin.trim()}};
     let car: VehicleListItem;
     try { car = await this.repository.create(input); }
     catch (error) { throwCarConflict(error); throw error; }
@@ -51,7 +57,15 @@ export class CarsService {
       return null;
     }
 
+    input={...input,printProfile:normalizeVehiclePrintProfile(input.printProfile)};
     const before = await this.repository.getById(carId);
+    if(before){
+      const norm=(v:string)=>v.trim().normalize("NFKC").toLowerCase();
+      const identityChanged=input.make!==undefined&&norm(input.make)!==norm(before.make??"")||input.model!==undefined&&norm(input.model)!==norm(before.model??"")||input.productionYear!==undefined&&input.productionYear!==before.productionYear;
+      const defaults=identityChanged?vehicleCatalogTechnicalDefaults(await this.catalog?.get(),input.make??before.make??"",input.model??before.model??"",String(input.productionYear??before.productionYear??"")):{};
+      const vinChanged=input.vin!==undefined&&input.vin!==before.vin;
+      if(identityChanged||vinChanged&&!input.printProfile?.vehicleChassisBody&&(!before.printProfile?.vehicleChassisBody||before.printProfile.vehicleChassisBody===before.vin))input={...input,printProfile:{...before.printProfile,...(identityChanged?Object.fromEntries(VEHICLE_TECHNICAL_FIELDS.map(key=>[key,defaults[key]??""])):{}),...input.printProfile,...(vinChanged&&!input.printProfile?.vehicleChassisBody?{vehicleChassisBody:input.vin}: {})}};
+    }
     const updated = await this.repository.update(carId, input);
     if (updated) {
       await this.auditLogService.write("car.updated", "car", carId, {
