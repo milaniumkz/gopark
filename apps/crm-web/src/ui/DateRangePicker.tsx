@@ -278,7 +278,8 @@ export function DateRangePicker({
               </button>
             </div>
           </div>,
-          document.body,
+          // A native modal makes body portals inert; keep its calendar inside it.
+          trigger.current?.closest("dialog") ?? document.body,
         )}
     </div>
   );
