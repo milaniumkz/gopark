@@ -26,7 +26,35 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     return(n.content??[]).flatMap(runs);
   }
   function font(bold:boolean,italic:boolean){return bold?(italic?"boldItalic":"bold"):(italic?"italic":"regular");}
+  function placeAndDate(n:PrintNode):{place:PrintNode;date:PrintNode}|null{
+    if(n.type!=="paragraph")return null;
+    const nodes=n.content??[];
+    const index=nodes.findIndex(child=>child.type==="printField"&&["signedDate","contractDate"].includes(String(child.attrs?.key)));
+    if(index<1||nodes.slice(index+1).some(child=>printNodeText(child,values).trim()))return null;
+    const placeText=nodes.slice(0,index).map(child=>printNodeText(child,values)).join("").trim();
+    if(!/^г\.\s*\S/u.test(placeText)||nodes.slice(0,index).some(child=>child.type==="printField"))return null;
+    const placeNodes=nodes.slice(0,index).map((child,i)=>i===index-1&&child.type==="text"?{...child,text:(child.text??"").trimEnd()}:child);
+    return {
+      place:{...n,attrs:{...n.attrs,textAlign:"left"},content:placeNodes},
+      date:{...n,attrs:{...n.attrs,textAlign:"right"},content:[nodes[index]!]}
+    };
+  }
   function paragraph(n:PrintNode,x=margin,w=width,size=10,forceBold=false){
+    // Legacy saved templates used spaces to position the date. Lay out both
+    // sides independently so proportional fonts and rich-text edits cannot center it.
+    const line=placeAndDate(n);
+    if(line){
+      doc.font("regular").fontSize(size);
+      const dateWidth=doc.widthOfString(printNodeText(line.date,values));
+      const leftWidth=Math.max(w-dateWidth-16,w/2);
+      const height=Math.max(doc.heightOfString(printNodeText(line.place,values),{width:leftWidth,lineGap:1}),doc.heightOfString(printNodeText(line.date,values),{width:w,lineGap:1}));
+      if(doc.y+height>bottom)doc.addPage();
+      const y=doc.y;
+      paragraph(line.place,x,leftWidth,size,forceBold);const placeBottom=doc.y;
+      doc.y=y;paragraph(line.date,x,w,size,forceBold);
+      doc.y=Math.max(placeBottom,doc.y);doc.x=x;
+      return;
+    }
     const title=n.type==="heading",level=Number(n.attrs?.level??2);
     const fs=title?size+(level===1?2:level===2?0.5:0):size;
     const text=printNodeText(n,values);
