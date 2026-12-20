@@ -12,16 +12,16 @@ compose() {
 }
 
 case "$OPERATION" in
-  prune-duplicate-release-downloads)
+  prune-verified-download-copies)
     # Remove only byte-identical public download copies in old source releases.
-    # Current/prepared/latest five releases, images, backups and volumes stay intact.
+    # Current/prepared releases, tagged rollback images, backups and volumes stay intact.
     python3 - "$BASE" "$APP_DIR" <<'CLEANPY'
 from pathlib import Path
 import sys,hashlib,shutil,re
 base=Path(sys.argv[1]).resolve();root=base/'gopark-releases';current=Path(sys.argv[2]).resolve()
 assert root.resolve().parent==base
 releases=[p for p in root.iterdir() if p.is_dir() and not p.is_symlink() and re.fullmatch('[0-9a-f]{40}',p.name)]
-keep=set(sorted(releases,key=lambda p:p.stat().st_mtime,reverse=True)[:5])|{current,root/'74ba4be235f557da50454d350891919b901f34cd'}
+keep={current,root/'d42b320c2de06008010cb12395e7a47a18514c88',root/'74ba4be235f557da50454d350891919b901f34cd'}
 names=['gopark-driver.apk','gopark-manager.apk','gopark-driver.zip','gopark-manager.zip','brigadir-screenshots.zip']
 def digest(p):
  h=hashlib.sha256()
