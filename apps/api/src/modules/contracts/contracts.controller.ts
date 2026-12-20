@@ -1,3 +1,4 @@
+import{ContractTerminationService}from"./contract-termination.service.js";
 import {ContractPrintBody} from "./contract-print-body.decorator.js";
 import type { ContractPrintEditableFields } from "@gopark/contracts";
 import { ContractPrintService } from "./contract-print.service.js";
@@ -25,7 +26,7 @@ export class ContractsController {
   private readonly carRepository: CarRepository = makeCarRepository();
   private readonly userRepository: UserRepository = makeUserRepository();
 
-  constructor(private readonly contractsService: ContractsService, private readonly printing: ContractPrintService) {}
+  constructor(private readonly contractsService: ContractsService, private readonly printing: ContractPrintService, private readonly termination:ContractTerminationService) {}
 
   @Get()
   @Roles("owner", "admin", "finance", "manager", "auditor")
@@ -85,6 +86,16 @@ export class ContractsController {
       || matchesCompanyScope(currentUser, car?.companyName)
     ) ? row : null;
   }
+
+  @Get(":contractId/termination-agreement/print-data")
+  @Roles("owner","admin","finance","auditor","manager")
+  async prepareTermination(@Param("contractId") id:string,@CurrentUser() user:RequestUser|null){if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return this.termination.prepare(id,user);}
+  @Post(":contractId/termination-agreement/print")
+  @Roles("owner","admin","finance","manager")
+  async printTermination(@Param("contractId") id:string,@ContractPrintBody() input:any,@CurrentUser() user:RequestUser|null){await assertSeniorManagerOperationalWrite(this.userRepository,user);if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return new StreamableFile(await this.termination.saveAndRender(id,input,user),{type:"application/pdf",disposition:`attachment; filename="gopark-termination-${id}.pdf"`});}
+  @Get(":contractId/termination-agreement/documents.pdf")
+  @Roles("owner","admin","finance","auditor","manager")
+  async downloadTermination(@Param("contractId") id:string,@CurrentUser() user:RequestUser|null){if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return new StreamableFile(await this.termination.download(id),{type:"application/pdf",disposition:`attachment; filename="gopark-termination-${id}.pdf"`});}
 
   @Get(":contractId/print-data")
   @Roles("owner", "admin", "finance", "auditor", "manager")

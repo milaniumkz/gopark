@@ -1,3 +1,4 @@
+import {TERMINATION_AGREEMENT_TEMPLATE} from "./termination-agreement-template.js";
 import type { ContractPrintTemplateSet } from "./contract-print.js";
 import { printParagraph as p, printHeading as h, printPage as page, printSignatures as signatures } from "./print-template-builders.js";
 import { ADDITIONAL_CONTRACT_DOCUMENTS } from "./purchase-handover-templates.js";
@@ -5,7 +6,7 @@ import { ADDITIONAL_CONTRACT_DOCUMENTS } from "./purchase-handover-templates.js"
 /** Retyped from the six-page customer sample; no scans or personal representative details. */
 export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
   revision:"default-2026-12-07-v2",
-  documents:[...ADDITIONAL_CONTRACT_DOCUMENTS,{
+  documents:[...ADDITIONAL_CONTRACT_DOCUMENTS,TERMINATION_AGREEMENT_TEMPLATE,{
     id:"supplement",title:"Дополнительное соглашение",pages:[page(
       h("ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № {{supplementNumber}}",1),
       p("к договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
@@ -90,7 +91,7 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
 
 /** Add missing templates without replacing customer-edited documents. */
 export function completeContractPrintTemplates(saved:ContractPrintTemplateSet):ContractPrintTemplateSet{
-  const order=["purchase","handover","service","supplement","obligations"];
+  const order=["purchase","handover","service","supplement","obligations","termination"];
   return {revision:saved.revision,documents:order.map(id=>{
     const document=structuredClone(saved.documents.find(d=>d.id===id)??DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)!);
     const header=document.pages[0]?.content?.[0],baseHeader=DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)?.pages[0]?.content?.[0];

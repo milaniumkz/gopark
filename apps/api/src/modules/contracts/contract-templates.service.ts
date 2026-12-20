@@ -11,7 +11,8 @@ export function printFieldCounts(node: PrintNode, counts: Record<string,number> 
 export function validatePrintTemplates(input: unknown): asserts input is ContractPrintTemplateSet {
   if(!input || typeof input!=="object" || JSON.stringify(input).length>350_000) throw new BadRequestException("Некорректный размер шаблона");
   const set=input as ContractPrintTemplateSet;
-  if(typeof set.revision!=="string" || !Array.isArray(set.documents) || set.documents.length!==DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length) throw new BadRequestException("Сохраните полный набор шаблонов документов");
+  if(typeof set.revision!=="string" || !Array.isArray(set.documents) || ![DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length,DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length-1].includes(set.documents.length)) throw new BadRequestException("Сохраните полный набор шаблонов документов");
+  if(set.documents.some(d=>!d||!DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.some(base=>base.id===d.id)))throw new BadRequestException("Неизвестный документ");
   let nodes=0;
   const allowed=new Set(["doc","paragraph","heading","text","printField","hardBreak","bulletList","orderedList","listItem","table","tableRow","tableCell","tableHeader"]);
   function visit(n: PrintNode, depth=0) {
@@ -46,6 +47,7 @@ export function validatePrintTemplates(input: unknown): asserts input is Contrac
     if(n.type==="table" && (n.content??[]).some(r=>r.type!=="tableRow" || !r.content?.length || r.content.length>6 || r.content.some(c=>!["tableCell","tableHeader"].includes(c.type) || c.attrs?.colspan && c.attrs.colspan!==1 || c.attrs?.rowspan && c.attrs.rowspan!==1))) throw new BadRequestException("Таблица должна содержать от одной до шести колонок без объединения ячеек");
   }
   for(const base of DEFAULT_CONTRACT_PRINT_TEMPLATES.documents) {
+    if(base.id==="termination"&&!set.documents.some(d=>d.id==="termination"))continue;
     const docs=set.documents.filter(d=>d.id===base.id);const doc=docs[0];
     if(docs.length!==1 || typeof doc.title!=="string" || !doc.title.trim() || doc.title.length>120 || !Array.isArray(doc.pages) || doc.pages.length!==base.pages.length) throw new BadRequestException("Сохраните состав документов и страниц");
     doc.pages.forEach(p=>{
@@ -64,6 +66,7 @@ export class ContractTemplatesService implements OnModuleDestroy {
   }
   async save(input:ContractPrintTemplateSet):Promise<ContractPrintTemplateSet>{
     validatePrintTemplates(input);
+    if(!input.documents.some(d=>d.id==="termination")){const current=await this.get();input={...input,documents:[...input.documents,current.documents.find(d=>d.id==="termination")!]};}
     const next={...input,revision:randomUUID()};
     if(!this.prisma.client){if(input.revision!==this.memory.revision)throw new ConflictException("Шаблоны изменены другим сотрудником. Обновите страницу.");this.memory=structuredClone(next);return next;}
     return this.prisma.client.$transaction(async(tx:any)=>{

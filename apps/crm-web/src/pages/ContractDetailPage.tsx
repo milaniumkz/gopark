@@ -46,6 +46,7 @@ function formatObligationBreakdown(item: ContractDetail["schedule"][number]): st
 export function ContractDetailPage() {
   const [historyFrom,historyTo]=usePagePeriod();
   const [editDriverPrintProfile, setEditDriverPrintProfile] = useState<DriverPrintProfile>({});
+  const [terminationOpen,setTerminationOpen]=useState(false);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { session } = useAuth();
   const { contractId } = useParams<{ contractId: string }>();
@@ -260,6 +261,7 @@ export function ContractDetailPage() {
 
   return (
     <section className="page-stack contract-detail-page">
+      {terminationOpen&&api.data?<ContractPrintDialog contractId={api.data.id} documentId="termination" onClose={()=>setTerminationOpen(false)} canPrepare={canEditContract}/>:null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} onBackToContract={returnToEditor} canPrepare={canEditContract} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
@@ -289,7 +291,7 @@ export function ContractDetailPage() {
             <Link className="button-link" to="/contracts">
               К договорам
             </Link>
-            {api.data ? <><button onClick={() => setPrintContractId(api.data!.id)}>Документы / печать</button><button onClick={handleExport}>Скачать CSV</button></> : null}
+            {api.data ? <><button onClick={() => setPrintContractId(api.data!.id)}>Документы / печать</button><button onClick={()=>setTerminationOpen(true)}>Соглашение о расторжении</button><button onClick={handleExport}>Скачать CSV</button></> : null}
           </div>
         </div>
       </div>

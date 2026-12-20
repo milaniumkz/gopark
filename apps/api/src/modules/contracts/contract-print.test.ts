@@ -2,11 +2,12 @@ import { fixturePrintValues } from "./contract-print.fixture.js";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { writeFile } from "node:fs/promises";
-import { CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES, requiredContractPrintFields, type ContractPrintValues } from "@gopark/contracts";
+import { CONTRACT_PRINT_FIELDS, DEFAULT_CONTRACT_PRINT_TEMPLATES as LIBRARY, regularContractTemplates, requiredContractPrintFields, type ContractPrintValues } from "@gopark/contracts";
 import { printFieldCounts, validatePrintTemplates } from "./contract-templates.service.js";
 import { printNodeText, renderContractPdf } from "./contract-pdf.js";
 import { validatePrintValues } from "./contract-print.service.js";
 
+const DEFAULT_CONTRACT_PRINT_TEMPLATES=regularContractTemplates(LIBRARY);
 
 test("editable legal text allows field removal and still rejects unknown fields and unsafe structure",()=>{
   const original=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);validatePrintTemplates(original);

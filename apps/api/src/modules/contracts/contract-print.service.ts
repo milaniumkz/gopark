@@ -1,3 +1,4 @@
+import {regularContractTemplates} from "@gopark/contracts";
 import {VehicleCatalogService} from "../vehicle-catalog/vehicle-catalog.service.js";
 import {vehicleCatalogTechnicalDefaults,VEHICLE_TECHNICAL_FIELDS} from "@gopark/contracts";
 import { assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
@@ -12,7 +13,7 @@ import { renderContractPdf } from "./contract-pdf.js";
 
 type Snapshot={version:1;values:ContractPrintValues;templates:ContractPrintTemplateSet;savedAt:string;sourceValues?:ContractPrintValues};
 const readOnly=new Set(["contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
-export function validatePrintValues(values:ContractPrintValues,templates:ContractPrintTemplateSet=DEFAULT_CONTRACT_PRINT_TEMPLATES){
+export function validatePrintValues(values:ContractPrintValues,templates:ContractPrintTemplateSet=regularContractTemplates(DEFAULT_CONTRACT_PRINT_TEMPLATES)){
   const required=new Set<string>();
   const collect=(n:any)=>{if(n.type==="printField")required.add(n.attrs.key);for(const c of n.content??[])collect(c);};
   templates.documents.forEach(d=>d.pages.forEach(collect));
@@ -64,6 +65,7 @@ export class ContractPrintService implements OnModuleDestroy {
     const md=row.obligations[0]?.metadata??{};
     const charges=[Number(md.insuranceAmount)>0?`страхование ${num(md.insuranceAmount)} сом в день`:`страхование ${num(row.monthlyInsuranceAmount)} сом в месяц`,Number(md.gpsAmount)>0?`GPS ${num(md.gpsAmount)} сом в день`:`GPS ${num(row.monthlyGpsAmount)} сом в месяц`].join("; ");
     const values:ContractPrintValues={
+      ...Object.fromEntries(Object.keys(CONTRACT_PRINT_FIELDS).map(key=>[key,""])) as ContractPrintValues,
       contractNumber:row.contractNumber,contractDate:row.startDate.toISOString().slice(0,10),signedDate:snapshot?.values.signedDate??row.startDate.toISOString().slice(0,10),supplementNumber:snapshot?.values.supplementNumber??row.contractNumber,
       representativeName:creatorName,representativeDocument:profile.representativeDocument??"",representativeIssuer:profile.representativeIssuer??"",authorityNumber:profile.authorityNumber??"",authorityDate:profile.authorityDate??"",
       sellerName:"ОсОО «Гоу Парк»",sellerInn:"02604202410294",sellerRegistration:"302887-3301 ООО",sellerOkpo:"32783086",sellerAddress:"г. Бишкек, ул. Тимирязева, 128",
@@ -84,14 +86,14 @@ export class ContractPrintService implements OnModuleDestroy {
         if(!readOnly.has(key) && snapshot.values[key]!==undefined && (!snapshot.sourceValues || snapshot.sourceValues[key]===values[key]))values[key]=snapshot.values[key];
       }
     }
-    const templates=completeContractPrintTemplates(snapshot?.templates??await this.templates.get());
-    const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).every(k=>((k.startsWith("driverLicense") && snapshot.values[k as keyof ContractPrintValues]===undefined) || snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]));
+    const templates=regularContractTemplates(completeContractPrintTemplates(snapshot?.templates??await this.templates.get()));
+    const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!k.startsWith("termination")).every(k=>((k.startsWith("driverLicense") && snapshot.values[k as keyof ContractPrintValues]===undefined) || snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]));
     return{values,requiredFields:requiredContractPrintFields(templates),canSaveProfile:!!creator&&actor?.id===creator.id,saved,templateRevision:templates.revision,documentCount:templates.documents.length,documentTitles:templates.documents.map(d=>d.title)};
   }
   async saveAndRender(id:string,input:ContractPrintEditableFields,user:RequestUser|null):Promise<Buffer>{
     const prepared=await this.prepare(id,user,false);
     const values={...prepared.values};
-    for(const key of Object.keys(CONTRACT_PRINT_FIELDS) as (keyof ContractPrintValues)[])if(!readOnly.has(key)){
+    for(const key of Object.keys(CONTRACT_PRINT_FIELDS) as (keyof ContractPrintValues)[])if(!readOnly.has(key)&&!key.startsWith("termination")){
       const v=(input as unknown as Record<string,unknown>)?.[key];
       if(v===undefined && (key.startsWith("driverLicense") || isOptionalContractPrintField(key)))continue;
       if(typeof v!=="string")throw new BadRequestException(`Заполните поле «${CONTRACT_PRINT_FIELDS[key]}»`);
@@ -99,7 +101,7 @@ export class ContractPrintService implements OnModuleDestroy {
     }
     const {row,creatorId}=await this.source(id);
     const previous=row.printDetails as Snapshot|null;
-    const templates=completeContractPrintTemplates(previous?.templates??await this.templates.get());
+    const templates=regularContractTemplates(completeContractPrintTemplates(previous?.templates??await this.templates.get()));
     assertDriverLicenseProfile(values);
     validatePrintValues(values,templates);
     // Render first: a failed PDF must not save a partially prepared document/profile.
