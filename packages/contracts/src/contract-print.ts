@@ -1,5 +1,6 @@
 /** Only these values may be substituted into editable legal text. */
 export const CONTRACT_PRINT_FIELDS = {
+  terminationNumber:"Номер соглашения о расторжении",terminationDate:"Дата соглашения о расторжении",terminationReason:"Основание расторжения",terminationPaymentDebt:"Долг по платежам договора, сом",terminationRepairDebt:"Долг по ремонту после ДТП, сом",terminationFineDebt:"Долг по штрафам, сом",terminationPaymentDebtWords:"Долг по платежам прописью",terminationRepairDebtWords:"Долг по ремонту прописью",terminationFineDebtWords:"Долг по штрафам прописью",terminationTotalDebt:"Общая задолженность по соглашению, сом",terminationTotalDebtWords:"Общая задолженность прописью",terminationPaymentDueDate:"Срок погашения задолженности",terminationReturnDate:"Срок возврата автомобиля",
   contractNumber: "Номер договора", contractDate: "Дата договора", signedDate: "Дата подписания", supplementNumber: "Номер дополнительного соглашения",
   representativeName: "ФИО создателя договора", representativeDocument: "IDN представителя", representativeIssuer: "Кем выдан документ представителя (МКК)", authorityNumber: "Номер доверенности", authorityDate: "Дата доверенности",
   sellerName: "Наименование компании", sellerInn: "ИНН компании", sellerRegistration: "Регистрационный номер компании", sellerOkpo: "ОКПО компании", sellerAddress: "Юридический адрес компании",
@@ -18,10 +19,10 @@ export const REPRESENTATIVE_PROFILE_FIELDS = ["representativeDocument","represen
 export type RepresentativePrintProfile = Pick<ContractPrintValues, typeof REPRESENTATIVE_PROFILE_FIELDS[number]>;
 export type ContractPrintEditableFields = Omit<ContractPrintValues, "contractNumber" | "contractDate" | "representativeName" | "vehicleMakeModel" | "vehiclePlate" | "reimbursement" | "vehicleVin" | "principalAmount" | "principalAmountWords" | "dailyPayment" | "dailyPaymentWords" | "contractTerm">;
 export type PrintNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: {type:string;attrs?:Record<string,unknown>}[]; content?: PrintNode[] };
-export type ContractPrintTemplate = { id: "purchase" | "handover" | "supplement" | "obligations" | "service"; title: string; pages: PrintNode[] };
+export type ContractPrintTemplate = { id: "purchase" | "handover" | "supplement" | "obligations" | "service" | "termination"; title: string; pages: PrintNode[] };
 export type ContractPrintTemplateSet = { revision: string; documents: ContractPrintTemplate[] };
-export function requiredContractPrintFields(templates:ContractPrintTemplateSet):ContractPrintField[]{
- const keys=new Set<ContractPrintField>(["driverLicenseNumber","driverLicenseIssuedDate"]);
+export function requiredContractPrintFields(templates:ContractPrintTemplateSet,requireLicense=true):ContractPrintField[]{
+ const keys=new Set<ContractPrintField>(requireLicense?["driverLicenseNumber","driverLicenseIssuedDate"]:[]);
  const collect=(node:PrintNode)=>{if(node.type==="printField"&&typeof node.attrs?.key==="string"&&node.attrs.key in CONTRACT_PRINT_FIELDS&&!isOptionalContractPrintField(node.attrs.key))keys.add(node.attrs.key as ContractPrintField);for(const child of node.content??[])collect(child);};
  for(const doc of templates.documents)for(const page of doc.pages)collect(page);
  return [...keys];
@@ -34,6 +35,7 @@ export type ContractPrintPreparation = {
   documentCount: number;
   documentTitles?: string[];
   templateRevision: string;
+  documentVersion?:string|null;
 };
 
 export const COMPANY_PRINT_FIELDS=["sellerName","sellerInn","sellerRegistration","sellerOkpo","sellerAddress"] as const;

@@ -6,8 +6,8 @@ import { fixturePrintValues } from "./contract-print.fixture.js";
 import { normalizeDriverPrintProfile, assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { defaultCompanyPrintProfile, readPrintProfile } from "./contract-print-profiles.service.js";
 test("new primary contract and handover are added without replacing existing customer legal edits",()=>{
- const legacy=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);legacy.documents=legacy.documents.filter(d=>!["purchase","handover"].includes(d.id));legacy.documents[0].pages[0].content!.push({type:"paragraph",content:[{type:"text",text:"Изменённое клиентом условие"}]});legacy.revision="customer-edition";
- const expanded=completeContractPrintTemplates(legacy);assert.deepEqual(expanded.documents.map(d=>d.id),["purchase","handover","service","supplement","obligations"]);assert.equal(expanded.revision,"customer-edition");assert.deepEqual(expanded.documents[2],legacy.documents[0]);assert.equal(legacy.documents.length,3);
+ const legacy=structuredClone(DEFAULT_CONTRACT_PRINT_TEMPLATES);legacy.documents=legacy.documents.filter(d=>!["purchase","handover","termination"].includes(d.id));legacy.documents[0].pages[0].content!.push({type:"paragraph",content:[{type:"text",text:"Изменённое клиентом условие"}]});legacy.revision="customer-edition";
+ const expanded=completeContractPrintTemplates(legacy);assert.deepEqual(expanded.documents.map(d=>d.id),["purchase","handover","service","supplement","obligations","termination"]);assert.equal(expanded.revision,"customer-edition");assert.deepEqual(expanded.documents[2],legacy.documents[0]);assert.equal(legacy.documents.length,3);
  const values=fixturePrintValues();delete (values as any).vehicleVin;assert.doesNotThrow(()=>validatePrintValues(values,legacy));assert.throws(()=>validatePrintValues(values,expanded),/VIN/);
 });
 test("money and inclusive calendar terms are derived rather than copied from the paper example",()=>{
