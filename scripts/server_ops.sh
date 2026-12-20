@@ -41,10 +41,10 @@ print({'removedDuplicateFiles':removed,'duplicateBytes':bytes_removed,'freeBytes
 CLEANPY
     df -h "$BASE"
     ;;
-  resume-editor-release)
+  resume-termination-release)
     # Resume only the exact release that passed CI and stopped before switching.
-    SHA=74ba4be235f557da50454d350891919b901f34cd
-    test "$(cat "$BASE/gopark-current-sha")" = dc3b85ee083dbc1adf7cb297c1d45bb86aba5d83
+    SHA=d42b320c2de06008010cb12395e7a47a18514c88
+    test "$(cat "$BASE/gopark-current-sha")" = efc87df6f2e60a9760da0fbf694a3ce7a5fb85fa
     RELEASE_DIR="$BASE/gopark-releases/$SHA"
     PREVIOUS_DIR=$(readlink -f "$CURRENT")
     ORIGINAL_BACKUP=$(find "$BASE/backups" -maxdepth 1 -type d -name "gopark-$SHA-2026*" | sort | tail -n 1)
