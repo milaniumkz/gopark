@@ -28,15 +28,21 @@ def digest(p):
  with p.open('rb') as f:
   for chunk in iter(lambda:f.read(1024*1024),b''):h.update(chunk)
  return h.digest()
-reference={n:(current/n) for n in names if (current/n).is_file() and not (current/n).is_symlink()}
-hashes={n:digest(p) for n,p in reference.items()};removed=0;bytes_removed=0
-for release in sorted(releases,key=lambda p:p.stat().st_mtime):
- if release in keep:continue
- for name,source in reference.items():
-  if shutil.disk_usage(base).free>=2*1024**3:break
+# Preserve at least one source copy of every distinct public artifact version.
+# Current and prepared releases are never changed. Images/volumes/backups are not scanned.
+seen={};removed=0;bytes_removed=0
+ordered=sorted(releases,key=lambda p:(p in keep,p.stat().st_mtime),reverse=True)
+for release in ordered:
+ for name in names:
   target=release/name
-  if target.is_file() and not target.is_symlink() and target.stat().st_size==source.stat().st_size and digest(target)==hashes[name]:
-   size=target.stat().st_size;target.unlink();removed+=1;bytes_removed+=size
+  if not target.is_file() or target.is_symlink():continue
+  key=(name,target.stat().st_size,digest(target))
+  reference=seen.get(key)
+  if reference is not None and reference.is_file() and release not in keep and shutil.disk_usage(base).free<2*1024**3:
+   # Hash again directly against the retained file immediately before removal.
+   if digest(target)==digest(reference):
+    size=target.stat().st_size;target.unlink();removed+=1;bytes_removed+=size
+  else:seen[key]=target
 print({'removedDuplicateFiles':removed,'duplicateBytes':bytes_removed,'freeBytes':shutil.disk_usage(base).free})
 CLEANPY
     df -h "$BASE"
