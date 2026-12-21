@@ -48,7 +48,10 @@ test("print profile reuse, immutable creator/snapshot and template versioning in
     assert.equal((await printing.prepare(ids.first,actor)).templateRevision,old);
     assert.equal((await printing.prepare(ids.second,actor)).templateRevision,updated.revision);
     await p.user.update({where:{id:ids.creator},data:{lastName:"Переименован"}});assert.equal((await printing.prepare(ids.first,viewer)).values.representativeName,"Тестов Создатель Сотрудникович");
-    const legacy=structuredClone(first);delete legacy.values.driverLicenseNumber;delete legacy.values.driverLicenseIssuedDate;
+    const legacy=structuredClone(first);delete legacy.values.contractCity;delete legacy.sourceValues?.contractCity;delete legacy.templates.cityFieldsVersion;
+    function legacyCity(n:any){for(const c of n.content??[]){if(c.type==="printField"&&c.attrs?.key==="contractCity"){c.type="text";c.text="Бишкек";delete c.attrs;}else legacyCity(c);}}
+    for(const d of legacy.templates.documents)for(const page of d.pages)legacyCity(page);
+    delete legacy.values.driverLicenseNumber;delete legacy.values.driverLicenseIssuedDate;
     await p.contract.update({where:{id:ids.first},data:{printDetails:legacy}});
     assert.equal((await printing.prepare(ids.first,actor)).saved,true);
     assert.equal((await printing.download(ids.first)).subarray(0,5).toString(),"%PDF-");

@@ -1,3 +1,4 @@
+import {upgradeContractCityTemplate} from "./contract-city.js";
 import {TERMINATION_AGREEMENT_TEMPLATE} from "./termination-agreement-template.js";
 import type { ContractPrintTemplateSet } from "./contract-print.js";
 import { printParagraph as p, printHeading as h, printPage as page, printSignatures as signatures } from "./print-template-builders.js";
@@ -5,12 +6,13 @@ import { ADDITIONAL_CONTRACT_DOCUMENTS } from "./purchase-handover-templates.js"
 
 /** Retyped from the six-page customer sample; no scans or personal representative details. */
 export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
+  cityFieldsVersion:1,
   revision:"default-2026-12-07-v2",
   documents:[...ADDITIONAL_CONTRACT_DOCUMENTS,TERMINATION_AGREEMENT_TEMPLATE,{
     id:"supplement",title:"Дополнительное соглашение",pages:[page(
       h("ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ № {{supplementNumber}}",1),
       p("к договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
-      p("г. Бишкек                                              {{signedDate}}"),
+      p("г. {{contractCity}}                                              {{signedDate}}"),
       p("{{sellerName}}, ИНН {{sellerInn}}, Регистрационный номер {{sellerRegistration}}, ОКПО {{sellerOkpo}}, в лице {{representativeName}}, {{representativeDocument}}, выдан {{representativeIssuer}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемый в дальнейшем «Продавец», с одной стороны, и Гражданин Кыргызской Республики {{driverName}}, именуемый в дальнейшем «Покупатель», с другой стороны, заключили настоящее Дополнительное соглашение о нижеследующем:"),
       h("1. Предмет соглашения"),
       p("1.1. В рамках исполнения договора купли-продажи автотранспортного средства в рассрочку от {{contractDate}} Продавец ежегодно производит за Покупателя обязательные платежи: страховой взнос по договору страхования автомобиля; расходы на установку и абонентское обслуживание GPS-системы."),
@@ -31,7 +33,7 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
     )],
   },{
     id:"obligations",title:"Обязательства по сохранности автомобиля",pages:[page(
-      h("ПРИЛОЖЕНИЕ",1),p("к договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
+      h("ПРИЛОЖЕНИЕ",1),p("г. {{contractCity}}                                      {{signedDate}}"),p("к договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),
       h("ДОПОЛНИТЕЛЬНЫЕ ОБЯЗАТЕЛЬСТВА ПО СОХРАННОСТИ И ЭКСПЛУАТАЦИИ ТРАНСПОРТНОГО СРЕДСТВА",1),
       p("Я, {{driverName}} (Ф.И.О. покупателя / водителя), принимая во владение и управление автотранспортное средство, обязуюсь соблюдать следующие условия:"),
       p("1. Бережно эксплуатировать транспортное средство, соблюдать правила дорожного движения и принимать все необходимые меры для предотвращения ДТП и повреждения автомобиля."),
@@ -56,7 +58,7 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
     )],
   },{
     id:"service",title:"Договор доступа к сервису такси",pages:[page(
-      h("ДОГОВОР",1),p("г. Бишкек                                              {{signedDate}}"),
+      h("ДОГОВОР",1),p("г. {{contractCity}}                                              {{signedDate}}"),
       p("{{sellerName}}, в лице {{representativeName}} (далее — «Партнер»), с одной стороны, и {{driverName}} (далее — «Водитель»), с другой стороны, совместно именуемые «Стороны», заключили настоящий Договор о нижеследующем:"),
       h("Перед заключением договора, пожалуйста, внимательно ознакомьтесь с его условиями.",3),
       h("1. Предмет договора"),
@@ -92,11 +94,12 @@ export const DEFAULT_CONTRACT_PRINT_TEMPLATES: ContractPrintTemplateSet = {
 /** Add missing templates without replacing customer-edited documents. */
 export function completeContractPrintTemplates(saved:ContractPrintTemplateSet):ContractPrintTemplateSet{
   const order=["purchase","handover","service","supplement","obligations","termination"];
-  return {revision:saved.revision,documents:order.map(id=>{
+  return {revision:saved.revision,cityFieldsVersion:1,documents:order.map(id=>{
     const document=structuredClone(saved.documents.find(d=>d.id===id)??DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)!);
     const header=document.pages[0]?.content?.[0],baseHeader=DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.find(d=>d.id===id)?.pages[0]?.content?.[0];
     // Upgrade only the untouched legacy handover caption, preserving custom layouts.
     if(id==="handover"&&header?.type==="paragraph"&&header.attrs?.blockWidth===undefined&&header.attrs?.textAlign==null&&JSON.stringify(header.content)===JSON.stringify(baseHeader?.content))header.attrs={...header.attrs,blockWidth:50,textAlign:"right"};
+    if(saved.cityFieldsVersion!==1)upgradeContractCityTemplate(document);
     return document;
   })};
 }

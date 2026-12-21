@@ -1,5 +1,5 @@
 import { CONTRACT_PRINT_FIELDS, type ContractPrintValues } from "@gopark/contracts";
-export const immutablePrintFields=new Set<string>(["contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
+export const immutablePrintFields=new Set<string>(["contractCity","contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
 type Draft={base:ContractPrintValues;values:ContractPrintValues;expires:number};
 const drafts=new Map<string,Draft>();
 export function contractPrintDraftKey(role:string,userId:string,contractId:string){return `${role}:${userId}:${contractId}`;}

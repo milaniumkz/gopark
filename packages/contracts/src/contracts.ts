@@ -3,6 +3,7 @@ export interface ContractListItem {
   driverId: string;
   carId: string;
   status: string;
+  conclusionCity?: string | null;
   contractNumber: string;
   principalAmount?: number;
   createdAt?: string;

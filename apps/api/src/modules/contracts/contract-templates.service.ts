@@ -13,6 +13,7 @@ export function validatePrintTemplates(input: unknown): asserts input is Contrac
   const set=input as ContractPrintTemplateSet;
   if(typeof set.revision!=="string" || !Array.isArray(set.documents) || ![DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length,DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.length-1].includes(set.documents.length)) throw new BadRequestException("Сохраните полный набор шаблонов документов");
   if(set.documents.some(d=>!d||!DEFAULT_CONTRACT_PRINT_TEMPLATES.documents.some(base=>base.id===d.id)))throw new BadRequestException("Неизвестный документ");
+  if(set.cityFieldsVersion!==undefined&&set.cityFieldsVersion!==1)throw new BadRequestException("Неизвестная версия полей города");
   let nodes=0;
   const allowed=new Set(["doc","paragraph","heading","text","printField","hardBreak","bulletList","orderedList","listItem","table","tableRow","tableCell","tableHeader"]);
   function visit(n: PrintNode, depth=0) {
@@ -67,7 +68,7 @@ export class ContractTemplatesService implements OnModuleDestroy {
   async save(input:ContractPrintTemplateSet):Promise<ContractPrintTemplateSet>{
     validatePrintTemplates(input);
     if(!input.documents.some(d=>d.id==="termination")){const current=await this.get();input={...input,documents:[...input.documents,current.documents.find(d=>d.id==="termination")!]};}
-    const next={...input,revision:randomUUID()};
+    const next={...completeContractPrintTemplates(input),revision:randomUUID()};
     if(!this.prisma.client){if(input.revision!==this.memory.revision)throw new ConflictException("Шаблоны изменены другим сотрудником. Обновите страницу.");this.memory=structuredClone(next);return next;}
     return this.prisma.client.$transaction(async(tx:any)=>{
       await tx.$executeRaw`SELECT pg_advisory_xact_lock(2036548160)`;

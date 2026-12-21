@@ -1,3 +1,4 @@
+import {ContractCityField} from "../ui/ContractCityField";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
@@ -138,6 +139,7 @@ function toOptionalNumber(value: string): number | undefined {
 }
 
 export function ContractsPage() {
+  const [conclusionCity,setConclusionCity]=useState("");
   const [newDriverMiddleName, setNewDriverMiddleName] = useState("");
   const [existingDriverPrintProfile, setExistingDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [newDriverPrintProfile, setNewDriverPrintProfile] = useState<DriverPrintProfile>({});
@@ -234,6 +236,7 @@ export function ContractsPage() {
   const createContract = useApiMutation<
     ContractListItem,
     {
+      conclusionCity?: string;
       driverPrintProfile?: DriverPrintProfile;
       driverId: string;
       carId: string;
@@ -538,6 +541,7 @@ export function ContractsPage() {
 
     if(editingIntake&&(resolvedDriverId!==editingIntake.driverId||resolvedCarId!==editingIntake.carId)){setFormMessage("В этом договоре можно исправить данные выбранных водителя и автомобиля. Для другой выдачи создайте новый договор.");return;}
     const createdContract = await (editingIntake ? (input:Parameters<typeof createContract.mutate>[0])=>patchJson<ContractListItem,typeof input>(`contracts/${editingIntake.contractId}`,input) : createContract.mutate)({
+      conclusionCity: conclusionCity.trim(),
       driverPrintProfile: driverMode === "new" ? {...newDriverPrintProfile,driverPassport: newDriverPassportNumber || undefined,relativeContact:newDriverNearestRelativePhone||undefined} : existingDriverPrintProfile,
       driverId: resolvedDriverId,
       carId: resolvedCarId,
@@ -559,6 +563,7 @@ export function ContractsPage() {
       endDate,
     });
     intakeRestore.current={contractId:createdContract.id,restore:(printValues)=>{
+        setConclusionCity(conclusionCity);
         setEditingIntake({contractId:createdContract.id,driverId:resolvedDriverId,carId:resolvedCarId,contractNumber:createdContract.contractNumber});
         setNewRecordCompanyName(newRecordCompanyName);
         setDriverId(driverId);
@@ -615,6 +620,7 @@ export function ContractsPage() {
     setDriverId("");
     setCarId("");
     void nextContractNumber.refetch({ silent: true }).catch(() => undefined);
+    setConclusionCity("");
     setPrincipalAmount("");
     setInstallmentAmount("");
     setMonthlyInsuranceAmount("");
@@ -818,7 +824,7 @@ export function ContractsPage() {
                   readOnly title="Номер назначается автоматически при сохранении"
                   placeholder="Номер договора"
                 /></label>
-                <ContractCreatorField/>
+                <ContractCityField value={conclusionCity} onChange={setConclusionCity}/><ContractCreatorField/>
                 <label className="field-group"><span>Добавление водителя</span><select value={driverMode} onChange={(e) => setDriverMode(e.target.value as "existing" | "new")}>
                   <option value="existing">Выбрать водителя</option>
                   <option value="new">Создать нового водителя</option>

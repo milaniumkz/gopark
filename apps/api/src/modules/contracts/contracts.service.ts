@@ -1,3 +1,4 @@
+import {normalizeContractCity} from "@gopark/contracts";
 import {assertPreviousContractAmount} from "../../common/contracts/previous-contract-amount.js";
 import { normalizeDriverPrintProfile, assertDriverLicenseProfile } from "../../common/contracts/driver-print-profile.js";
 import { BadRequestException, Injectable, InternalServerErrorException } from "@nestjs/common";
@@ -61,6 +62,7 @@ export class ContractsService {
   }
 
   async create(input: CreateContractDto, currentUser?: RequestUser | null): Promise<ContractListItem> {
+    if(input.conclusionCity!==undefined){try{input={...input,conclusionCity:normalizeContractCity(input.conclusionCity)};}catch(e){throw new BadRequestException(e instanceof Error?e.message:"Укажите место составления договора");}}
     assertReasonableContractDate(input.startDate, "Дата начала договора");
     assertReasonableContractDate(input.endDate, "Дата окончания договора");
     await this.assertCarAmountLimit(input.carId, input.principalAmount);
@@ -93,6 +95,7 @@ export class ContractsService {
   }
 
   async update(contractId: string, input: UpdateContractDto, currentUser?: RequestUser | null): Promise<ContractDetail | null> {
+    if(input.conclusionCity!==undefined){try{input={...input,conclusionCity:normalizeContractCity(input.conclusionCity)};}catch(e){throw new BadRequestException(e instanceof Error?e.message:"Укажите место составления договора");}}
     if (!isUuid(contractId)) {
       return null;
     }

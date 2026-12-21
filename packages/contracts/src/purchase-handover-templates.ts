@@ -4,7 +4,7 @@ function vehicleTable(includeChassis=true):PrintNode{return{type:"table",content
 export const ADDITIONAL_CONTRACT_DOCUMENTS:ContractPrintTemplate[]=[{id:"purchase",title:"Договор купли-продажи в рассрочку",pages:[
   page(
     h("ДОГОВОР № {{contractNumber}} купли-продажи автотранспортного средства в рассрочку",1),
-    p("г. Бишкек                                      {{signedDate}}"),
+    p("г. {{contractCity}}                                      {{signedDate}}"),
     p("{{sellerName}}, ИНН {{sellerInn}}, Регистрационный номер {{sellerRegistration}}, ОКПО {{sellerOkpo}}, в лице {{representativeName}}, {{representativeDocument}}, выдан {{representativeIssuer}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемый в дальнейшем «Продавец», с одной стороны, и Гражданин Кыргызской Республики {{driverName}}, дата рождения {{driverBirthDate}}, паспорт: {{driverPassport}}, выдан {{driverIssuer}} {{driverPassportIssuedDate}}, зарегистрированный по адресу: {{driverRegisteredAddress}}, фактически проживающий по адресу: {{driverActualAddress}}, именуемый в дальнейшем «Покупатель», с другой стороны, совместно заключили настоящий Договор о нижеследующем:"),
     h("1. Предмет договора"),
     p("1.1. По настоящему договору Продавец обязуется передать в собственность Покупателя, а Покупатель обязуется принять и оплатить автотранспортное средство {{vehicleMakeModel}}."),
@@ -157,7 +157,7 @@ export const ADDITIONAL_CONTRACT_DOCUMENTS:ContractPrintTemplate[]=[{id:"purchas
   page(
     {...p("Приложение № 1 к Договору купли-продажи автотранспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}"),attrs:{blockWidth:50,textAlign:"right"}},
     h("Акт приёма-передачи транспортного средства",1),
-    p("г. Бишкек                                      {{signedDate}}"),
+    p("г. {{contractCity}}                                      {{signedDate}}"),
     p("{{sellerName}}, ИНН {{sellerInn}}, Регистрационный номер {{sellerRegistration}}, ОКПО {{sellerOkpo}}, в лице {{representativeName}}, {{representativeDocument}}, выдан {{representativeIssuer}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемый в дальнейшем «Продавец», с одной стороны, и Гражданин Кыргызской Республики {{driverName}}"+", именуемый в дальнейшем «Покупатель», с другой стороны, подписали настоящий Акт о нижеследующем:"),
     p("1. Продавец передаёт, а Покупатель принимает во временное пользование свободное от имущественных прав и претензий третьих лиц нижеследующее транспортное средство {{vehicleMakeModel}} в рассрочку."),
     vehicleTable(false),

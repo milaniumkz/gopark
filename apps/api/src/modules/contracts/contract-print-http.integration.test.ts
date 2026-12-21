@@ -51,7 +51,9 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const replacementVin=`VIN-UPDATED-${suffix}`;assert.equal((await request(`cars/${carId}`,{vin:replacementVin},"PATCH")).status,200);
   const updatedProfile=(await db.car.findUniqueOrThrow({where:{id:carId}})).contractPrintProfile as any;assert.equal(updatedProfile.vehicleChassisBody,replacementVin);assert.equal(updatedProfile.vehicleRegistrationDocument,storedProfile.vehicleRegistrationDocument);
   await db.car.update({where:{id:carId},data:{contractPrintProfile:{...updatedProfile,vehiclePower:"LEGACY-POWER",vehicleCategory:"LEGACY-CATEGORY"}}});
-  const contractResponse=await request("contracts",{driverId,carId,principalAmount:2300,financedAmount:2300,installmentAmount:2300,termMonths:1,startDate:"2026-12-15",endDate:"2026-12-15"});
+  const invalidCity=await request("contracts",{driverId,carId,conclusionCity:"   ",principalAmount:2300,financedAmount:2300,installmentAmount:2300,termMonths:1,startDate:"2026-12-15",endDate:"2026-12-15"});
+  assert.equal(invalidCity.status,400);assert.equal(await db.contract.count({where:{driverId}}),0);
+  const contractResponse=await request("contracts",{driverId,carId,conclusionCity:"  г. Каракол ",principalAmount:2300,financedAmount:2300,installmentAmount:2300,termMonths:1,startDate:"2026-12-15",endDate:"2026-12-15"});
   assert.equal(contractResponse.status,201,await contractResponse.clone().text());contractId=(await contractResponse.json()).id;
   const idle=await request(`operational-status/drivers/${driverId}/status`,{status:"idle",reason:"Нет рейса"});assert.equal(idle.status,201,await idle.clone().text());
   assert.equal((await db.driver.findUniqueOrThrow({where:{id:driverId}})).status,"idle");
@@ -65,6 +67,7 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const printResponse=await request(`contracts/${contractId}/print`,values);
   assert.equal(printResponse.status,201,await printResponse.clone().text());assert.match(printResponse.headers.get("content-type")??"",/application\/pdf/);assert.equal(Buffer.from(await printResponse.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
   const printSnapshot=(await db.contract.findUniqueOrThrow({where:{id:contractId}})).printDetails as any;
+  assert.equal(printSnapshot.values.contractCity,"Каракол");assert.equal((await db.contract.findUniqueOrThrow({where:{id:contractId}})).conclusionCity,"Каракол");
   assert.equal((await request("vehicle-catalog/change",{type:"model.specifications.set",makeId:make.id,modelId:model.id,year:2024,specifications:{...specifications,vehiclePower:"120 кВт"}})).status,201);
   const historical=await (await request(`contracts/${contractId}/print-data`,undefined,"GET")).json();
   assert.equal(historical.values.vehiclePower,printSnapshot.values.vehiclePower,"editing shared specifications must not rewrite a printed contract");
@@ -86,7 +89,7 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const originalPayments=await db.payment.count({where:{contractId}});
   const preparedAgreement=await(await request(`${agreementPath}/print-data`,undefined,"GET")).json();
   assert.equal(preparedAgreement.documentCount,1);assert.equal(preparedAgreement.saved,false);
-  for(const key of ["driverName","sellerName","representativeName","vehiclePlate","vehicleVin","principalAmount","contractNumber","contractDate"])assert.equal(preparedAgreement.values[key],printSnapshot.values[key]);
+  for(const key of ["contractCity","driverName","sellerName","representativeName","vehiclePlate","vehicleVin","principalAmount","contractNumber","contractDate"])assert.equal(preparedAgreement.values[key],printSnapshot.values[key]);
   const contractDetails=await(await request(`contracts/${contractId}`,undefined,"GET")).json();
   assert.equal(Number(preparedAgreement.values.terminationPaymentDebt),Number(contractDetails.overdueDebt));
   for(const key of ["terminationFineDebt","terminationRepairDebt","terminationPaymentDueDate","terminationReturnDate"])assert.equal(preparedAgreement.values[key],"");
@@ -112,9 +115,16 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   assert.equal((await request("contract-templates",libraryWithAgreement)).status,201);
   const editedLibrary=await(await request("contract-templates",undefined,"GET")).json();assert.match(JSON.stringify(editedLibrary.documents.find((d:any)=>d.id==="termination")),/Редактируемое условие/);
   assert.ok(!JSON.stringify((afterAgreement.terminationPrintDetails as any).templates).includes("Редактируемое условие"),"already signed document keeps its saved legal text");
+  const beforeCity=await db.obligation.findMany({where:{contractId},orderBy:{id:"asc"}});
+  assert.equal((await request(`contracts/${contractId}`,{conclusionCity:"   "},"PATCH")).status,400);
+  const cityUpdate=await request(`contracts/${contractId}`,{conclusionCity:"Ош"},"PATCH");assert.equal(cityUpdate.status,200,await cityUpdate.clone().text());
+  const cityDetails=await(await request(`contracts/${contractId}`,undefined,"GET")).json();assert.equal(cityDetails.conclusionCity,"Ош");
+  const cityPrint=await(await request(`contracts/${contractId}/print-data`,undefined,"GET")).json();assert.equal(cityPrint.values.contractCity,"Ош");assert.equal(cityPrint.saved,false);
+  assert.deepEqual(await db.obligation.findMany({where:{contractId},orderBy:{id:"asc"}}),beforeCity);
+  assert.equal(((await db.contract.findUniqueOrThrow({where:{id:contractId}})).printDetails as any).values.contractCity,"Каракол","city changes must not silently rewrite previously printed PDFs");
   const edited=await request(`contracts/${contractId}`,{principalAmount:4600,financedAmount:4600,installmentAmount:2300,endDate:"2026-12-16"},"PATCH");assert.equal(edited.status,200,await edited.clone().text());
   const reprint=await request(`contracts/${contractId}/print`,values);assert.equal(reprint.status,201,await reprint.clone().text());
-  const saved=(await db.contract.findUniqueOrThrow({where:{id:contractId}})).printDetails as any;assert.equal(saved.values.principalAmount.replace(/\D/g,""),"4600");
+  const saved=(await db.contract.findUniqueOrThrow({where:{id:contractId}})).printDetails as any;assert.equal(saved.values.principalAmount.replace(/\D/g,""),"4600");assert.equal(saved.values.contractCity,"Ош");
   const download=await request(`contracts/${contractId}/documents.pdf`,undefined,"GET");assert.equal(download.status,200);assert.equal(Buffer.from(await download.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
  }finally{
   if(contractId){await db.payment.deleteMany({where:{contractId}});await db.ledgerEntry.deleteMany({where:{contractId}});await db.obligation.deleteMany({where:{contractId}});await db.contract.deleteMany({where:{id:contractId}});}

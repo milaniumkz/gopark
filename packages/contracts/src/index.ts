@@ -17,3 +17,5 @@ export * from "./vehicle-print-profile.js";
 
 export * from "./contract-termination.js";
 export * from "./termination-agreement-template.js";
+
+export * from "./contract-city.js";

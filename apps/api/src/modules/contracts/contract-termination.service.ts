@@ -1,6 +1,6 @@
 import{randomUUID}from"node:crypto";
 import{BadRequestException,ConflictException,Injectable,NotFoundException,OnModuleDestroy,ServiceUnavailableException}from'@nestjs/common';
-import{CONTRACT_PRINT_FIELDS,TERMINATION_COMPUTED_FIELDS,TERMINATION_DEFAULT_REASON,requiredContractPrintFields,withTerminationAmounts,terminationAmount,moneyInRussian,type ContractPrintValues,type ContractPrintTemplateSet,type ContractPrintPreparation}from'@gopark/contracts';
+import{inferContractCity,CONTRACT_PRINT_FIELDS,TERMINATION_COMPUTED_FIELDS,TERMINATION_DEFAULT_REASON,requiredContractPrintFields,withTerminationAmounts,terminationAmount,moneyInRussian,type ContractPrintValues,type ContractPrintTemplateSet,type ContractPrintPreparation}from'@gopark/contracts';
 import{PrismaService}from'../../infrastructure/prisma/prisma.service.js';
 import{ContractPrintService,validatePrintValues}from'./contract-print.service.js';
 import{ContractTemplatesService}from'./contract-templates.service.js';
@@ -8,7 +8,7 @@ import{ContractsService}from'./contracts.service.js';
 import{renderContractPdf}from'./contract-pdf.js';
 import type{RequestUser}from'../rbac/request-user.js';
 type Agreement={version:1;values:ContractPrintValues;templates:ContractPrintTemplateSet;savedAt:string;createdBy:string;sourceValues:ContractPrintValues};
-const locked=new Set<string>(['contractNumber','contractDate','representativeName','vehicleMakeModel','vehiclePlate','vehicleVin','principalAmount','principalAmountWords','dailyPayment','dailyPaymentWords','contractTerm','reimbursement',...TERMINATION_COMPUTED_FIELDS]);
+const locked=new Set<string>(['contractCity','contractNumber','contractDate','representativeName','vehicleMakeModel','vehiclePlate','vehicleVin','principalAmount','principalAmountWords','dailyPayment','dailyPaymentWords','contractTerm','reimbursement',...TERMINATION_COMPUTED_FIELDS]);
 export function normalizeTerminationValues(base:ContractPrintValues,input:Record<string,unknown>,templates:ContractPrintTemplateSet):ContractPrintValues{
  const result={...base};for(const key of Object.keys(CONTRACT_PRINT_FIELDS) as (keyof ContractPrintValues)[]){if(locked.has(key)||input[key]===undefined)continue;const value=input[key];if(typeof value!=='string'||value.length>1000||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value))throw new BadRequestException(`Некорректное значение поля «${CONTRACT_PRINT_FIELDS[key]}»`);result[key]=value.trim();}
  for(const key of ['terminationPaymentDebt','terminationRepairDebt','terminationFineDebt'] as const){const cents=terminationAmount(result[key]);if(cents===null)throw new BadRequestException(`Укажите сумму не меньше нуля: ${CONTRACT_PRINT_FIELDS[key]}`);result[key]=(cents/100).toFixed(2);}
@@ -25,7 +25,7 @@ export class ContractTerminationService implements OnModuleDestroy{
  private async row(id:string){const row=await this.client.contract.findUnique({where:{id},select:{terminationPrintDetails:true,printDetails:true,driverId:true,carId:true}});if(!row)throw new NotFoundException('Договор не найден');return row;}
  async prepare(id:string,user:RequestUser|null):Promise<ContractPrintPreparation>{
   const row=await this.row(id),saved=row.terminationPrintDetails as Agreement|null;
-  if(saved)return{values:saved.values,saved:true,canSaveProfile:false,documentCount:1,documentTitles:['Соглашение о расторжении договора'],templateRevision:saved.templates.revision,documentVersion:saved.savedAt,requiredFields:requiredContractPrintFields(saved.templates,false)};
+  if(saved)return{values:{...saved.values,contractCity:saved.values.contractCity??inferContractCity(saved.templates)??"Бишкек"},saved:true,canSaveProfile:false,documentCount:1,documentTitles:['Соглашение о расторжении договора'],templateRevision:saved.templates.revision,documentVersion:saved.savedAt,requiredFields:requiredContractPrintFields(saved.templates,false)};
   const [base,details,library]=await Promise.all([this.printing.prepare(id,user),this.contracts.getById(id),this.templates.get()]);
   // Keep original printed facts when the vehicle/driver has since been reassigned.
   const original=(row.printDetails as any)?.values as Partial<ContractPrintValues>|undefined;
