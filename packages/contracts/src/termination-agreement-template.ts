@@ -5,7 +5,7 @@ export const TERMINATION_AGREEMENT_TEMPLATE:ContractPrintTemplate={id:'terminati
  h('СОГЛАШЕНИЕ № {{terminationNumber}}',1),
  {...p('о расторжении договора купли-продажи транспортного средства в рассрочку'),attrs:{textAlign:'center'}},
  p('г. {{contractCity}}                                              {{terminationDate}}'),
- p('{{sellerName}}, в лице гражданина {{representativeName}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемое в дальнейшем «Продавец», с одной стороны, и гражданин(ка) {{driverName}}, паспорт: {{driverPassport}}, именуемый(ая) в дальнейшем «Покупатель», с другой стороны, совместно именуемые «Стороны», заключили настоящее Соглашение о нижеследующем:'),
+ p('{{sellerName}}, в лице гражданина {{currentUserName}}, действующего на основании доверенности № {{authorityNumber}} от {{authorityDate}}, выданной {{sellerName}}, именуемое в дальнейшем «Продавец», с одной стороны, и гражданин(ка) {{driverName}}, паспорт: {{driverPassport}}, именуемый(ая) в дальнейшем «Покупатель», с другой стороны, совместно именуемые «Стороны», заключили настоящее Соглашение о нижеследующем:'),
  h('1. ОСНОВАНИЕ РАСТОРЖЕНИЯ'),
  p('1.1. Основанием для расторжения договора купли-продажи транспортного средства в рассрочку является: {{terminationReason}}'),
  p('1.2. В связи с вышеизложенным стороны пришли к взаимному согласию о расторжении договора купли-продажи транспортного средства в рассрочку № {{contractNumber}} от {{contractDate}}, заключённого между {{sellerName}} и Покупателем.'),
@@ -28,5 +28,5 @@ export const TERMINATION_AGREEMENT_TEMPLATE:ContractPrintTemplate={id:'terminati
  p('4.2. Настоящее Соглашение вступает в силу с момента его подписания обеими Сторонами.'),
  p('4.3. Соглашение составлено в двух экземплярах, имеющих одинаковую юридическую силу, по одному для каждой из Сторон.'),
  h('5. РЕКВИЗИТЫ И ПОДПИСИ СТОРОН'),
- {type:'table',content:[{type:'tableRow',content:[{type:'tableCell',content:[h('ПРОДАВЕЦ:',3),p('{{sellerName}}'),p('ИНН: {{sellerInn}}'),p('Юридический адрес: {{sellerAddress}}'),p('Представитель по доверенности № {{authorityNumber}} от {{authorityDate}}'),p('{{representativeName}}'),p('__________________ подпись')]},{type:'tableCell',content:[h('ПОКУПАТЕЛЬ:',3),p('Ф.И.О.: {{driverName}}'),p('Паспорт: {{driverPassport}}'),p('Телефон: {{driverPhone}}'),p('__________________ подпись')]}]}]},
+ {type:'table',content:[{type:'tableRow',content:[{type:'tableCell',content:[h('ПРОДАВЕЦ:',3),p('{{sellerName}}'),p('ИНН: {{sellerInn}}'),p('Юридический адрес: {{sellerAddress}}'),p('Представитель по доверенности № {{authorityNumber}} от {{authorityDate}}'),p('{{currentUserName}}'),p('__________________ подпись')]},{type:'tableCell',content:[h('ПОКУПАТЕЛЬ:',3),p('Ф.И.О.: {{driverName}}'),p('Паспорт: {{driverPassport}}'),p('Телефон: {{driverPhone}}'),p('__________________ подпись')]}]}]},
 )]};

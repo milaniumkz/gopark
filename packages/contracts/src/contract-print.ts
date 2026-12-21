@@ -3,6 +3,7 @@ export const CONTRACT_PRINT_FIELDS = {
   terminationNumber:"Номер соглашения о расторжении",terminationDate:"Дата соглашения о расторжении",terminationReason:"Основание расторжения",terminationPaymentDebt:"Долг по платежам договора, сом",terminationRepairDebt:"Долг по ремонту после ДТП, сом",terminationFineDebt:"Долг по штрафам, сом",terminationPaymentDebtWords:"Долг по платежам прописью",terminationRepairDebtWords:"Долг по ремонту прописью",terminationFineDebtWords:"Долг по штрафам прописью",terminationTotalDebt:"Общая задолженность по соглашению, сом",terminationTotalDebtWords:"Общая задолженность прописью",terminationPaymentDueDate:"Срок погашения задолженности",terminationReturnDate:"Срок возврата автомобиля",
   contractCity: "Место составления договора",
   contractNumber: "Номер договора", contractDate: "Дата договора", signedDate: "Дата подписания", supplementNumber: "Номер дополнительного соглашения",
+  currentUserName: "ФИО пользователя, оформляющего документ",
   representativeName: "ФИО создателя договора", representativeDocument: "IDN представителя", representativeIssuer: "Кем выдан документ представителя (МКК)", authorityNumber: "Номер доверенности", authorityDate: "Дата доверенности",
   sellerName: "Наименование компании", sellerInn: "ИНН компании", sellerRegistration: "Регистрационный номер компании", sellerOkpo: "ОКПО компании", sellerAddress: "Юридический адрес компании",
   driverName: "ФИО водителя", driverInn: "ПИН / ИНН водителя", driverPassport: "Паспорт водителя (серия и номер)", driverIssuer: "Кем выдан паспорт водителя (МКК)", driverPhone: "Телефон водителя", relativeContact: "Контакт родственника",
@@ -18,7 +19,7 @@ export type ContractPrintField = keyof typeof CONTRACT_PRINT_FIELDS;
 export type ContractPrintValues = Record<ContractPrintField, string>;
 export const REPRESENTATIVE_PROFILE_FIELDS = ["representativeDocument","representativeIssuer","authorityNumber","authorityDate"] as const;
 export type RepresentativePrintProfile = Pick<ContractPrintValues, typeof REPRESENTATIVE_PROFILE_FIELDS[number]>;
-export type ContractPrintEditableFields = Omit<ContractPrintValues, "contractCity" | "contractNumber" | "contractDate" | "representativeName" | "vehicleMakeModel" | "vehiclePlate" | "reimbursement" | "vehicleVin" | "principalAmount" | "principalAmountWords" | "dailyPayment" | "dailyPaymentWords" | "contractTerm">;
+export type ContractPrintEditableFields = Omit<ContractPrintValues, "currentUserName" | "contractCity" | "contractNumber" | "contractDate" | "representativeName" | "vehicleMakeModel" | "vehiclePlate" | "reimbursement" | "vehicleVin" | "principalAmount" | "principalAmountWords" | "dailyPayment" | "dailyPaymentWords" | "contractTerm">;
 export type PrintNode = { type: string; text?: string; attrs?: Record<string, unknown>; marks?: {type:string;attrs?:Record<string,unknown>}[]; content?: PrintNode[] };
 export type ContractPrintTemplate = { id: "purchase" | "handover" | "supplement" | "obligations" | "service" | "termination"; title: string; pages: PrintNode[] };
 export type ContractPrintTemplateSet = { cityFieldsVersion?:1; revision: string; documents: ContractPrintTemplate[] };

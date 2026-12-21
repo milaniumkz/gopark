@@ -89,7 +89,7 @@ export class ContractsController {
 
   @Get(":contractId/termination-agreement/print-data")
   @Roles("owner","admin","finance","auditor","manager")
-  async prepareTermination(@Param("contractId") id:string,@CurrentUser() user:RequestUser|null){if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return this.termination.prepare(id,user);}
+  async prepareTermination(@Param("contractId") id:string,@CurrentUser() user:RequestUser|null,@Query("representative") representative?:string){if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return this.termination.prepare(id,user,representative==="current");}
   @Post(":contractId/termination-agreement/print")
   @Roles("owner","admin","finance","manager")
   async printTermination(@Param("contractId") id:string,@ContractPrintBody() input:any,@CurrentUser() user:RequestUser|null){await assertSeniorManagerOperationalWrite(this.userRepository,user);if(!await this.getContract(id,user))throw new NotFoundException("Договор не найден");return new StreamableFile(await this.termination.saveAndRender(id,input,user),{type:"application/pdf",disposition:`attachment; filename="gopark-termination-${id}.pdf"`});}
