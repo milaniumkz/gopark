@@ -138,6 +138,7 @@ function getInclusiveDayCount(startDate?: string | null, endDate?: string | null
 }
 
 export function DriverDetailPage() {
+  const [terminationContractId,setTerminationContractId]=useState<string|null>(null);
   const [historyFrom,historyTo]=usePagePeriod();
   const [printDocumentId,setPrintDocumentId]=useState<string|null>(null);
   const { session } = useAuth();
@@ -469,12 +470,13 @@ export function DriverDetailPage() {
     }
   }
 
-  async function handleTerminateActiveContract(): Promise<void> {
+  async function handleTerminateActiveContract(fromAgreement=false): Promise<boolean> {
+    if(fromAgreement&&terminationContractId!==api.data?.activeContractId)throw new Error("Активный договор водителя изменился. Закройте соглашение и откройте нужный договор заново.");
     if (!api.data?.activeContractId) {
-      return;
+      return false;
     }
-    if (!window.confirm("Расторгнуть активный договор? Машина станет свободной, долг сохранится.")) {
-      return;
+    if (!fromAgreement && !window.confirm("Расторгнуть активный договор? Машина станет свободной, долг сохранится.")) {
+      return false;
     }
     const addToBlacklist = window.confirm("Добавить этого водителя в чёрный список перед архивом?");
     const blacklistReason = addToBlacklist
@@ -503,8 +505,11 @@ export function DriverDetailPage() {
       }
       await Promise.all([api.refetch(), profileApi.refetch(), debtApi.refetch(), contractsApi.refetch(), vehiclesApi.refetch()]);
       setProfileMessage(addToBlacklist ? "Договор расторгнут. Водитель добавлен в чёрный список." : "Договор расторгнут. Долг сохранён.");
+      return true;
     } catch (error) {
       setProfileMessage(error instanceof Error ? error.message : "Не удалось расторгнуть договор.");
+      if(fromAgreement)throw error;
+      return false;
     } finally {
       setProfileSaving(false);
     }
@@ -691,6 +696,7 @@ export function DriverDetailPage() {
 
   return (
     <>
+    {terminationContractId?<ContractPrintDialog contractId={terminationContractId} documentId="termination" onClose={()=>setTerminationContractId(null)} canPrepare={canCreateContract} onConfirmTermination={()=>handleTerminateActiveContract(true)}/>:null}
     {printDocumentId&&displayContract?<ContractPrintDialog contractId={displayContract.id} documentId={printDocumentId} onClose={()=>setPrintDocumentId(null)} canPrepare={canCreateContract}/>:null}
     <section className={`page-stack driver-detail-page driver-detail-page--dispatcher driver-detail-tab-${activeCardTab}`}>
       {api.data?.id?<AdminReturnToWork kind="drivers" id={api.data.id} onSaved={async()=>{await Promise.all([api.refetch(),incidentsApi.refetch(),vehiclesApi.refetch(),statusRequestsApi.refetch(),debtApi.refetch(),profileApi.refetch(),paymentScheduleApi.refetch()]);}}/>:null}
@@ -961,7 +967,7 @@ export function DriverDetailPage() {
                   Назначить авто по договору
                 </Link>
                 {api.data?.activeContractId ? (
-                  <button type="button" disabled={profileSaving} onClick={() => void handleTerminateActiveContract()}>
+                  <button type="button" disabled={profileSaving} onClick={() => setTerminationContractId(api.data?.activeContractId??null)}>
                     {profileSaving ? "Расторгаем..." : "Расторгнуть договор"}
                   </button>
                 ) : null}
