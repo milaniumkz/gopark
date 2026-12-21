@@ -203,9 +203,9 @@ export function ContractDetailPage() {
     }
   }
 
-  async function handleLifecycleAction(nextStatus: ContractDetail["status"]): Promise<void> {
+  async function handleLifecycleAction(nextStatus: ContractDetail["status"], fromAgreement=false): Promise<boolean> {
     if (!api.data?.id) {
-      return;
+      return false;
     }
     const addToBlacklist = nextStatus === "terminated"
       ? window.confirm("Добавить водителя в чёрный список перед архивом?")
@@ -250,8 +250,11 @@ export function ContractDetailPage() {
                 ? "Договор расторгнут. Водитель добавлен в чёрный список."
                 : "Договор отмечен как расторгнутый.",
       );
+      return true;
     } catch (error) {
       setContractMessage(error instanceof Error ? error.message : "Не удалось обновить статус договора.");
+      if(fromAgreement)throw error;
+      return false;
     } finally {
       setContractSaving(false);
     }
@@ -261,7 +264,7 @@ export function ContractDetailPage() {
 
   return (
     <section className="page-stack contract-detail-page">
-      {terminationOpen&&api.data?<ContractPrintDialog contractId={api.data.id} documentId="termination" onClose={()=>setTerminationOpen(false)} canPrepare={canEditContract}/>:null}
+      {terminationOpen&&api.data?<ContractPrintDialog contractId={api.data.id} documentId="termination" onClose={()=>setTerminationOpen(false)} canPrepare={canEditContract} onConfirmTermination={api.data.status!=="terminated"&&api.data.status!=="closed"?()=>handleLifecycleAction("terminated",true):undefined}/>:null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => setPrintContractId(null)} onBackToContract={returnToEditor} canPrepare={canEditContract} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
@@ -404,7 +407,7 @@ export function ContractDetailPage() {
                     </button>
                   ) : null}
                   {api.data?.status !== "terminated" ? (
-                    <button disabled={contractSaving} onClick={() => void handleLifecycleAction("terminated")}>
+                    <button disabled={contractSaving} onClick={() => setTerminationOpen(true)}>
                       Расторгнуть договор
                     </button>
                   ) : null}

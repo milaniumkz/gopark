@@ -144,6 +144,7 @@ export function ContractsPage() {
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
   const [editingIntake,setEditingIntake]=useState<{contractId:string;driverId:string;carId:string;contractNumber:string}|null>(null);
   const intakeRestore=useRef<{contractId:string;restore:(values?:ContractPrintValues)=>void}|null>(null);
+  const [terminationContractId,setTerminationContractId]=useState<string|null>(null);
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -700,13 +701,13 @@ export function ContractsPage() {
     }
   }
 
-  async function handleContractStatusUpdate(contractId: string, status: ContractListItem["status"]): Promise<void> {
+  async function handleContractStatusUpdate(contractId: string, status: ContractListItem["status"], fromAgreement=false): Promise<boolean> {
     const message =
       status === "terminated"
         ? "Расторгнуть этот договор? Машина станет свободной."
         : "Изменить статус договора?";
-    if (!window.confirm(message)) {
-      return;
+    if (!fromAgreement && !window.confirm(message)) {
+      return false;
     }
 
     setFormMessage(null);
@@ -716,8 +717,11 @@ export function ContractsPage() {
       await api.refetch();
       setActionMenuContractId(null);
       setFormMessage(status === "terminated" ? "Договор расторгнут." : "Статус договора обновлён.");
+      return true;
     } catch (error) {
       setFormMessage(error instanceof Error ? error.message : "Не удалось обновить договор.");
+      if(fromAgreement)throw error;
+      return false;
     } finally {
       setActionContractId(null);
     }
@@ -730,6 +734,7 @@ export function ContractsPage() {
   return (
     <section className="page-stack contracts-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
+      {terminationContractId?<ContractPrintDialog contractId={terminationContractId} documentId="termination" onClose={()=>setTerminationContractId(null)} canPrepare={canCreateContract} onConfirmTermination={()=>handleContractStatusUpdate(terminationContractId,"terminated",true)}/>:null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
@@ -1191,7 +1196,7 @@ export function ContractsPage() {
                         type="button"
                         className="contract-action-item contract-action-item--danger"
                         disabled={actionContractId === actionMenuContract.id || bulkSaving}
-                        onClick={() => void handleContractStatusUpdate(actionMenuContract.id, "terminated")}
+                        onClick={() => {setTerminationContractId(actionMenuContract.id);setActionMenuContractId(null);}}
                       >
                         {actionContractId === actionMenuContract.id ? "Выполняем..." : "Расторгнуть договор"}
                       </button>
