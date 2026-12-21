@@ -21,6 +21,7 @@ const groups:[string,(keyof ContractPrintValues)[]][]=[
 export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrepare=true,documentId,onConfirmTermination}:{onConfirmTermination?:()=>Promise<boolean>;documentId?:string;contractId:string;onClose:()=>void;onBackToContract?:(values?:ContractPrintValues)=>void;canPrepare?:boolean}){
   const {session}=useAuth();
   const termination=documentId==="termination";
+  const currentRepresentative=termination&&!!onConfirmTermination&&canPrepare;
   const endpoint=`contracts/${contractId}${termination?"/termination-agreement":""}`;
   const documentUrl=`${endpoint}/documents.pdf${documentId&&!termination?`?document=${encodeURIComponent(documentId)}`:""}`;
   async function renderDocument(saved:boolean,input:ContractPrintValues){
@@ -41,7 +42,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
     let cancelled=false;
     setBusy(true);setError("");setPrepared(null);setValues(null);setBlob(null);setUrl("");setEditing(false);setPreviewReady(false);
     void(async()=>{try{
-      const data=await fetchJson<ContractPrintPreparation>(`${endpoint}/print-data`);if(cancelled)return;
+      const data=await fetchJson<ContractPrintPreparation>(`${endpoint}/print-data${currentRepresentative?"?representative=current":""}`);if(cancelled)return;
       const changes=canPrepare?contractPrintDraftChanges(draftKey,data.values):{};
       const canRestore=Object.keys(changes).length>0;
       setPrepared(data);setValues(termination?withTerminationAmounts({...data.values,...changes},moneyInRussian):{...data.values,...changes});
@@ -52,7 +53,7 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
       }else setEditing(true);
     }catch(e){if(!cancelled)setError(e instanceof Error?e.message:"Не удалось загрузить документы");}finally{if(!cancelled)setBusy(false);}})();
     return()=>{cancelled=true;};
-  },[contractId,canPrepare,draftKey,documentId]);
+  },[contractId,canPrepare,draftKey,documentId,currentRepresentative]);
   useEffect(()=>{if(!blob)return;setPreviewReady(false);const objectUrl=URL.createObjectURL(blob);setUrl(objectUrl);return()=>URL.revokeObjectURL(objectUrl);},[blob]);
   useEffect(()=>{
     const previous=document.activeElement as HTMLElement|null;const oldOverflow=document.body.style.overflow;document.body.style.overflow="hidden";dialogRef.current?.focus();
@@ -65,6 +66,11 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
     const missing=prepared?Object.keys(CONTRACT_PRINT_FIELDS).filter(key=>needed(prepared,key)&&!values[key as ContractPrintField]?.trim()):[];
     if(missing.length){setError(`Заполните поля: ${missing.map(key=>CONTRACT_PRINT_FIELDS[key as ContractPrintField]).join("; ")}. Данные договора и создателя исправляются в исходной форме.`);return;}
     saving.current=true;setBusy(true);setError("");try{const result=await renderDocument(false,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
+  }
+  async function beginEditing(){
+    if(!termination){setEditing(true);setError("");return;}
+    if(busy)return;setBusy(true);setError("");
+    try{const data=await fetchJson<ContractPrintPreparation>(`${endpoint}/print-data?representative=current`);setPrepared(data);setValues(data.values);setEditing(true);}catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить реквизиты сотрудника");}finally{setBusy(false);}
   }
   async function confirmTermination(){
     if(!termination||!onConfirmTermination||editing||!blob||!prepared?.saved||!previewReady||saving.current||!canPrepare)return;
@@ -80,16 +86,16 @@ export function ContractPrintDialog({contractId,onClose,onBackToContract,canPrep
     {error?<p className="directory-error" role="alert">{error}</p>:null}
     {busy?<p role="status">Подготовка документов…</p>:null}
     {editing&&values?<div ref={formRef} onInputCapture={e=>updateFormValidation(e.target)} onChangeCapture={e=>updateFormValidation(e.target)}>
-      <p className="print-note">{prepared?.canSaveProfile?"IDN, МКК и доверенность сохранятся в вашем аккаунте и подставятся в следующих договорах.":"Представитель определяется по создателю договора. Реквизиты другого сотрудника не записываются в ваш аккаунт."}</p>
-      {prepared?.canSaveProfile?<button type="button" disabled={busy} onClick={()=>void savePersonal()}>Сохранить мои реквизиты</button>:null}
-      {!values.representativeName?<p className="directory-error">В истории договора не найден его создатель. Подставлять текущего сотрудника вместо него нельзя; обратитесь к владельцу CRM.</p>:null}
+      <p className="print-note">{prepared?.canSaveProfile?termination?"ФИО и реквизиты подставляются из аккаунта сотрудника, оформляющего расторжение. Заполненные IDN, МКК и доверенность сохранятся в этом аккаунте.":"IDN, МКК и доверенность сохранятся в вашем аккаунте и подставятся в следующих договорах.":"Представитель определяется по создателю договора. Реквизиты другого сотрудника не записываются в ваш аккаунт."}</p>
+      {prepared?.canSaveProfile&&canPrepare?<button type="button" disabled={busy} onClick={()=>void savePersonal()}>Сохранить мои реквизиты</button>:null}
+      {!values.representativeName?<p className="directory-error">{termination?"Не удалось определить сотрудника, оформляющего расторжение. Проверьте вход в аккаунт.":"В истории договора не найден его создатель. Подставлять текущего сотрудника вместо него нельзя; обратитесь к владельцу CRM."}</p>:null}
       {termination?<><p className="print-note">{onConfirmTermination?"Сначала подготовьте и проверьте соглашение. Для изменения статуса нажмите «Подтвердить расторжение» после предпросмотра.":"Сохранение соглашения не меняет статус договора."} Укажите фактические долги за ремонт и штрафы или 0, если их нет. Общая задолженность считается автоматически.</p><fieldset><legend>Условия расторжения</legend><div className="print-fields-grid">{[...TERMINATION_INPUT_FIELDS,...TERMINATION_COMPUTED_FIELDS].map(key=><label key={key}><span>{CONTRACT_PRINT_FIELDS[key]}{TERMINATION_INPUT_FIELDS.includes(key as typeof TERMINATION_INPUT_FIELDS[number])?" *":""}</span>{key==="terminationReason"?<textarea data-print-field={key} required readOnly={!canPrepare} maxLength={1000} value={values[key]} onChange={e=>changeValues({...values,[key]:e.target.value})}/>:<input data-print-field={key} required={!TERMINATION_COMPUTED_FIELDS.includes(key as typeof TERMINATION_COMPUTED_FIELDS[number])} readOnly={!canPrepare||TERMINATION_COMPUTED_FIELDS.includes(key as typeof TERMINATION_COMPUTED_FIELDS[number])} type={key.endsWith("Date")?"date":"text"} inputMode={/Debt$/.test(key)?"decimal":undefined} min={key==="terminationPaymentDueDate"||key==="terminationReturnDate"?values.terminationDate:undefined} maxLength={1000} value={values[key]} onChange={e=>changeValues({...values,[key]:e.target.value})}/>}</label>)}</div></fieldset></>:null}
-      {groups.map(([title,keys])=><fieldset key={title}><legend>{title}</legend><div className="print-fields-grid">{keys.map(key=><label key={key}><span>{CONTRACT_PRINT_FIELDS[key]}{!immutable.has(key)&&!!prepared&&needed(prepared,key)?" *":""}</span><input data-print-field={key} required={!immutable.has(key)&&!!prepared&&needed(prepared,key)} readOnly={immutable.has(key)||!canPrepare} maxLength={1000} type={key.endsWith("Date")?"date":"text"} max={key==="driverLicenseIssuedDate"?getLocalDateOnly():undefined} value={values[key]??""} onChange={e=>changeValues({...values,[key]:e.target.value})}/>{key==="driverLicenseIssuedDate"?<small>Стаж по дате выдачи: {formatLicenseExperience(values[key]??"")}</small>:null}</label>)}</div></fieldset>)}
+      {groups.map(([title,keys])=><fieldset key={title}><legend>{termination&&title.startsWith("Представитель")?"Представитель GoPark — сотрудник, оформляющий расторжение":title}</legend><div className="print-fields-grid">{keys.map(key=><label key={key}><span>{termination&&key==="representativeName"?"ФИО сотрудника, оформляющего расторжение":CONTRACT_PRINT_FIELDS[key]}{!immutable.has(key)&&!!prepared&&needed(prepared,key)?" *":""}</span><input data-print-field={key} required={!immutable.has(key)&&!!prepared&&needed(prepared,key)} readOnly={immutable.has(key)||!canPrepare} maxLength={1000} type={key.endsWith("Date")?"date":"text"} max={key==="driverLicenseIssuedDate"?getLocalDateOnly():undefined} value={values[key]??""} onChange={e=>changeValues({...values,[key]:e.target.value})}/>{key==="driverLicenseIssuedDate"?<small>Стаж по дате выдачи: {formatLicenseExperience(values[key]??"")}</small>:null}</label>)}</div></fieldset>)}
     </div>:null}
     {!editing&&prepared?.documentTitles?<details className="print-packet-contents"><summary>Состав пакета: {prepared.documentCount} документов</summary><ol>{prepared.documentTitles.map(title=><li key={title}>{title}</li>)}</ol></details>:null}
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}
   </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
-    {canPrepare ? editing ? <button type="button" disabled={busy} onClick={backToContract}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>{setEditing(true);setError("");}}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
+    {canPrepare ? editing ? <button type="button" disabled={busy} onClick={backToContract}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>void beginEditing()}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
     {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-${documentId??"contract"}-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
     {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>Отправить на печать</button>:null}
     {termination&&onConfirmTermination&&canPrepare&&!editing&&blob&&prepared?.saved?<button disabled={busy||!previewReady} onClick={()=>void confirmTermination()}>Подтвердить расторжение</button>:null}

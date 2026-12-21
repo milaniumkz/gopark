@@ -1,3 +1,4 @@
+import {printNodeText} from "./contract-pdf.js";
 import "reflect-metadata";
 import test from "node:test";
 import assert from "node:assert/strict";
@@ -16,12 +17,12 @@ test("HTTP contract creation and printing accept optional blank addresses and st
  const db=new PrismaClient();const app=await NestFactory.create<NestExpressApplication>(AppModule,{logger:["error"]});app.useBodyParser("json",{limit:"6mb"});app.setGlobalPrefix("api");app.useGlobalPipes(new BasicValidationPipe());
  const templatesBefore=await db.contractDocumentTemplates.findUnique({where:{id:"default"}});
  const catalogBefore=await db.vehicleCatalog.findUnique({where:{id:"default"}});
- const suffix=randomUUID();let ownerId="",driverId="",carId="",contractId="",driverUserId:string|null=null;
+ const suffix=randomUUID();let signerId="";let ownerId="",driverId="",carId="",contractId="",driverUserId:string|null=null;
  try{
   await app.listen(0,"127.0.0.1");const base=await app.getUrl();
   const owner=await db.user.create({data:{firstName:"Тест",lastName:"Печать",phone:`owner-${suffix}`,passwordHash:"test-only-not-login",role:"owner",status:"active"}});ownerId=owner.id;
   const token=issueTokenPair(owner.id,"owner",0).accessToken;
-  const request=(path:string,body?:unknown,method="POST",authenticated=true)=>fetch(`${base}/api/${path}`,{method,headers:{"content-type":"application/json",...(authenticated?{authorization:`Bearer ${token}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
+  const request=(path:string,body?:unknown,method="POST",authenticated=true,requestToken=token)=>fetch(`${base}/api/${path}`,{method,headers:{"content-type":"application/json",...(authenticated?{authorization:`Bearer ${requestToken}`}:{})},...(body!==undefined?{body:JSON.stringify(body)}:{})});
   const templateDraft=await(await request("contract-templates",undefined,"GET")).json();
   const supplement=templateDraft.documents.find((d:any)=>d.id==="supplement");supplement.pages[0].content[0]={type:"heading",attrs:{level:1},content:[{type:"text",text:"ДОПОЛНИТЕЛЬНОЕ СОГЛАШЕНИЕ"}]};
   supplement.pages[0].content.push({type:"paragraph",content:[{type:"printField",attrs:{key:"vehicleVin"}}]});
@@ -83,6 +84,13 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   assert.equal((await request(`contracts/${contractId}/documents.pdf?document=invalid`,undefined,"GET")).status,400);
   const unauthorized=await request(`contracts/${contractId}/print`,values,"POST",false);assert.ok([401,403].includes(unauthorized.status));
   // A termination document is a separate, editable snapshot; creating it does not terminate the contract.
+  const signer=await db.user.create({data:{firstName:"Сотрудник",lastName:"Расторгающий",middleName:"Тестович",phone:`signer-${suffix}`,passwordHash:"test-only-not-login",role:"admin",status:"active"}});signerId=signer.id;
+  const signerName="Расторгающий Сотрудник Тестович",signerToken=issueTokenPair(signer.id,"admin",0).accessToken;
+  const requestSigner=(path:string,body?:unknown,method="POST")=>request(path,body,method,true,signerToken);
+  const signerProfile={representativeDocument:"IDN SIGNER",representativeIssuer:"МКК SIGNER",authorityNumber:"SIGNER-2",authorityDate:"2026-12-01"};
+  const initialSigner=await(await requestSigner(`contracts/${contractId}/termination-agreement/print-data?representative=current`,undefined,"GET")).json();
+  assert.equal(initialSigner.values.representativeName,signerName);assert.equal(initialSigner.values.currentUserName,signerName);assert.equal(initialSigner.canSaveProfile,true);
+  for(const key of Object.keys(signerProfile))assert.equal(initialSigner.values[key],"","missing personal data must never fall back to the original creator");
   const agreementPath=`contracts/${contractId}/termination-agreement`;
   const originalRow=await db.contract.findUniqueOrThrow({where:{id:contractId}});
   const originalObligations=await db.obligation.findMany({where:{contractId},orderBy:{id:"asc"}});
@@ -106,6 +114,20 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const reopenedAgreement=await(await request(`${agreementPath}/print-data`,undefined,"GET")).json();assert.equal(reopenedAgreement.saved,true);assert.equal(reopenedAgreement.documentVersion,savedAgreement.savedAt);assert.equal(reopenedAgreement.values.terminationReason,agreementValues.terminationReason);
   const editedAgreement=await request(`${agreementPath}/print`,{values:{...reopenedAgreement.values,terminationFineDebt:"100"},version:reopenedAgreement.documentVersion});assert.equal(editedAgreement.status,201,await editedAgreement.clone().text());
   const downloadedAgreement=await request(`${agreementPath}/documents.pdf`,undefined,"GET");assert.equal(downloadedAgreement.status,200);assert.equal(Buffer.from(await downloadedAgreement.arrayBuffer()).subarray(0,5).toString(),"%PDF-");
+  const creatorProfileBefore=(await db.user.findUniqueOrThrow({where:{id:ownerId}})).contractPrintProfile;
+  const fixedSignerView=await(await requestSigner(`${agreementPath}/print-data`,undefined,"GET")).json();assert.equal(fixedSignerView.values.representativeName,printSnapshot.values.representativeName);
+  const currentSigner=await(await requestSigner(`${agreementPath}/print-data?representative=current`,undefined,"GET")).json();assert.equal(currentSigner.saved,false);assert.equal(currentSigner.values.currentUserName,signerName);
+  const signedBySecond=await requestSigner(`${agreementPath}/print`,{values:{...currentSigner.values,...signerProfile,representativeName:"Подмена имени",currentUserName:"Подмена пользователя"},version:currentSigner.documentVersion});assert.equal(signedBySecond.status,201,await signedBySecond.clone().text());
+  const secondSnapshot=(await db.contract.findUniqueOrThrow({where:{id:contractId}})).terminationPrintDetails as any;
+  const signedText=secondSnapshot.templates.documents.flatMap((d:any)=>d.pages).map((page:any)=>printNodeText(page,secondSnapshot.values)).join("\n");assert.ok(signedText.includes(signerName));assert.ok(!signedText.includes(printSnapshot.values.representativeName));
+  assert.equal(secondSnapshot.createdBy,signerId);assert.equal(secondSnapshot.version,2);assert.equal(secondSnapshot.values.representativeName,signerName);assert.equal(secondSnapshot.values.currentUserName,signerName);
+  assert.deepEqual((await db.user.findUniqueOrThrow({where:{id:ownerId}})).contractPrintProfile,creatorProfileBefore);
+  assert.deepEqual((await db.user.findUniqueOrThrow({where:{id:signerId}})).contractPrintProfile,signerProfile);
+  assert.equal((await db.contract.findUniqueOrThrow({where:{id:contractId}})).createdByUserId,ownerId);
+  const ownSigner=await(await requestSigner("contract-print-profiles/me",undefined,"GET")).json();assert.deepEqual(ownSigner.profile,signerProfile);
+  const fixedCreatorView=await(await request(`${agreementPath}/print-data`,undefined,"GET")).json();assert.equal(fixedCreatorView.values.representativeName,signerName,"reprints preserve the employee captured in the saved agreement");
+  const nextContract=await db.contract.create({data:{driverId,carId,contractNumber:`SIGNER-${suffix}`,principalAmount:100,financedAmount:100,installmentAmount:100,installmentDay:1,termMonths:1,startDate:new Date("2026-12-15"),endDate:new Date("2026-12-15"),createdByUserId:ownerId,createdByName:printSnapshot.values.representativeName}});
+  try{const next=await(await requestSigner(`contracts/${nextContract.id}/termination-agreement/print-data`,undefined,"GET")).json();assert.equal(next.values.representativeName,signerName);for(const key of Object.keys(signerProfile))assert.equal(next.values[key],signerProfile[key as keyof typeof signerProfile]);}finally{await db.contract.delete({where:{id:nextContract.id}});}
   const afterAgreement=await db.contract.findUniqueOrThrow({where:{id:contractId}});
   for(const key of ["printDetails","status","driverId","carId","principalAmount","financedAmount"] as const)assert.deepEqual(afterAgreement[key],originalRow[key]);
   assert.deepEqual(await db.obligation.findMany({where:{contractId},orderBy:{id:"asc"}}),originalObligations);assert.equal(await db.payment.count({where:{contractId}}),originalPayments);
@@ -130,8 +152,8 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   if(contractId){await db.payment.deleteMany({where:{contractId}});await db.ledgerEntry.deleteMany({where:{contractId}});await db.obligation.deleteMany({where:{contractId}});await db.contract.deleteMany({where:{id:contractId}});}
   if(driverId){await db.carAssignment.deleteMany({where:{driverId}});await db.driverCreditBalance.deleteMany({where:{driverId}});await db.notification.deleteMany({where:{driverId}});await db.driver.deleteMany({where:{id:driverId}});}
   if(carId)await db.car.deleteMany({where:{id:carId}});
-  await db.auditLog.deleteMany({where:{actorUserId:ownerId}});
-  await db.user.deleteMany({where:{id:{in:[ownerId,driverUserId??"00000000-0000-0000-0000-000000000000"]}}});
+  await db.auditLog.deleteMany({where:{actorUserId:{in:[ownerId,signerId].filter(Boolean)}}});
+  await db.user.deleteMany({where:{id:{in:[ownerId,...(signerId?[signerId]:[]),driverUserId??"00000000-0000-0000-0000-000000000000"]}}});
   if(templatesBefore)await db.contractDocumentTemplates.upsert({where:{id:"default"},create:{id:"default",data:templatesBefore.data as any},update:{data:templatesBefore.data as any}});else await db.contractDocumentTemplates.deleteMany({where:{id:"default"}});
   if(catalogBefore)await db.vehicleCatalog.upsert({where:{id:"default"},create:{id:"default",data:catalogBefore.data as any},update:{data:catalogBefore.data as any}});else await db.vehicleCatalog.deleteMany({where:{id:"default"}});
   await app.close();await db.$disconnect();

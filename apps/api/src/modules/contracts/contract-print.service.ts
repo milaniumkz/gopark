@@ -13,7 +13,7 @@ import { ContractTemplatesService } from "./contract-templates.service.js";
 import { renderContractPdf } from "./contract-pdf.js";
 
 type Snapshot={version:1;values:ContractPrintValues;templates:ContractPrintTemplateSet;savedAt:string;sourceValues?:ContractPrintValues};
-const readOnly=new Set(["contractCity","contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
+const readOnly=new Set(["currentUserName","contractCity","contractNumber","contractDate","representativeName","vehicleMakeModel","vehiclePlate","reimbursement","vehicleVin","principalAmount","principalAmountWords","dailyPayment","dailyPaymentWords","contractTerm"]);
 export function validatePrintValues(values:ContractPrintValues,templates:ContractPrintTemplateSet=regularContractTemplates(DEFAULT_CONTRACT_PRINT_TEMPLATES)){
   const required=new Set<string>();
   const collect=(n:any)=>{if(n.type==="printField")required.add(n.attrs.key);for(const c of n.content??[])collect(c);};
@@ -67,6 +67,7 @@ export class ContractPrintService implements OnModuleDestroy {
     const charges=[Number(md.insuranceAmount)>0?`страхование ${num(md.insuranceAmount)} сом в день`:`страхование ${num(row.monthlyInsuranceAmount)} сом в месяц`,Number(md.gpsAmount)>0?`GPS ${num(md.gpsAmount)} сом в день`:`GPS ${num(row.monthlyGpsAmount)} сом в месяц`].join("; ");
     const values:ContractPrintValues={
       ...Object.fromEntries(Object.keys(CONTRACT_PRINT_FIELDS).map(key=>[key,""])) as ContractPrintValues,
+      currentUserName:actor?[actor.lastName,actor.firstName,actor.middleName].filter(Boolean).join(" ")||actor.displayName:"",
       contractCity:row.conclusionCity??snapshot?.values.contractCity??inferContractCity(snapshot?.templates)??"Бишкек",
       contractNumber:row.contractNumber,contractDate:row.startDate.toISOString().slice(0,10),signedDate:snapshot?.values.signedDate??row.startDate.toISOString().slice(0,10),supplementNumber:snapshot?.values.supplementNumber??row.contractNumber,
       representativeName:creatorName,representativeDocument:profile.representativeDocument??"",representativeIssuer:profile.representativeIssuer??"",authorityNumber:profile.authorityNumber??"",authorityDate:profile.authorityDate??"",
@@ -89,7 +90,7 @@ export class ContractPrintService implements OnModuleDestroy {
       }
     }
     const templates=regularContractTemplates(completeContractPrintTemplates(snapshot?.templates??await this.templates.get()));
-    const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!k.startsWith("termination")).every(k=>((k==="contractCity"&&snapshot.values.contractCity===undefined&&!row.conclusionCity) || (k.startsWith("driverLicense") && snapshot.values[k as keyof ContractPrintValues]===undefined) || snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]));
+    const saved=!!snapshot&&snapshot.templates.documents.length===templates.documents.length&&Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!k.startsWith("termination")&&k!=="currentUserName").every(k=>((k==="contractCity"&&snapshot.values.contractCity===undefined&&!row.conclusionCity) || (k.startsWith("driverLicense") && snapshot.values[k as keyof ContractPrintValues]===undefined) || snapshot.values[k as keyof ContractPrintValues]===values[k as keyof ContractPrintValues]));
     return{values,requiredFields:requiredContractPrintFields(templates),canSaveProfile:!!creator&&actor?.id===creator.id,saved,templateRevision:templates.revision,documentCount:templates.documents.length,documentTitles:templates.documents.map(d=>d.title)};
   }
   async saveAndRender(id:string,input:ContractPrintEditableFields,user:RequestUser|null):Promise<Buffer>{

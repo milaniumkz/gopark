@@ -100,6 +100,11 @@ export function completeContractPrintTemplates(saved:ContractPrintTemplateSet):C
     // Upgrade only the untouched legacy handover caption, preserving custom layouts.
     if(id==="handover"&&header?.type==="paragraph"&&header.attrs?.blockWidth===undefined&&header.attrs?.textAlign==null&&JSON.stringify(header.content)===JSON.stringify(baseHeader?.content))header.attrs={...header.attrs,blockWidth:50,textAlign:"right"};
     if(saved.cityFieldsVersion!==1)upgradeContractCityTemplate(document);
+    // In termination templates the representative is the employee forming that agreement.
+    if(id==="termination"){
+      const currentEmployee=(node:import("./contract-print.js").PrintNode)=>{if(node.type==="printField"&&node.attrs?.key==="representativeName")node.attrs={...node.attrs,key:"currentUserName"};for(const child of node.content??[])currentEmployee(child);};
+      document.pages.forEach(currentEmployee);
+    }
     return document;
   })};
 }
