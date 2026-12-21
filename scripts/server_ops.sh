@@ -12,6 +12,15 @@ compose() {
 }
 
 case "$OPERATION" in
+  contract-city-diagnostic)
+    cat "$BASE/gopark-current-sha"
+    docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec -i gopark-api node --input-type=module <<'CITYJS'
+import{createRequire}from'node:module';const require=createRequire(import.meta.url);const{PrismaClient}=require('./apps/api/node_modules/@prisma/client');const{ContractTemplatesService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-templates.service.js');const p=new PrismaClient(),templates=new ContractTemplatesService();
+try{await p.contract.findFirst({select:{conclusionCity:true}});const set=await templates.get();const documents=set.documents.map(d=>{let count=0;function visit(n){if(n.type==='printField'&&n.attrs?.key==='contractCity')count++;for(const c of n.content??[])visit(c);}for(const page of d.pages)visit(page);return{id:d.id,cityFields:count};});if(documents.length!==6||documents.some(d=>d.cityFields<1))throw Error('Contract city is missing from a document');console.log(JSON.stringify({contractCityDatabaseRead:'ok',cityFieldsVersion:set.cityFieldsVersion,documents}));}finally{await Promise.all([p.$disconnect(),templates.onModuleDestroy()]);}
+CITYJS
+    ;;
   prune-verified-download-copies)
     # Remove only byte-identical public download copies in old source releases.
     # Current/prepared releases, tagged rollback images, backups and volumes stay intact.
