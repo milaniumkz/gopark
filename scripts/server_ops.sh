@@ -12,6 +12,15 @@ compose() {
 }
 
 case "$OPERATION" in
+  termination-signer-diagnostic)
+    cat "$BASE/gopark-current-sha"
+    docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec -i gopark-api node --input-type=module <<'SIGNERJS'
+const{ContractTemplatesService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-templates.service.js');const templates=new ContractTemplatesService();
+try{const set=await templates.get();const documents=set.documents.map(d=>{const fields={};function visit(n){if(n.type==='printField'){const k=n.attrs?.key;fields[k]=(fields[k]??0)+1;}for(const child of n.content??[])visit(child);}d.pages.forEach(visit);return{id:d.id,currentUserFields:fields.currentUserName??0,creatorFields:fields.representativeName??0};});const termination=documents.find(d=>d.id==='termination');if(!termination||termination.currentUserFields<1||termination.creatorFields!==0)throw Error('Termination employee placeholder not updated');if(!documents.some(d=>d.id!=='termination'&&d.creatorFields>0))throw Error('Original contract representative missing');console.log(JSON.stringify({terminationEmployeeTemplates:'ok',documents}));}finally{await templates.onModuleDestroy();}
+SIGNERJS
+    ;;
   contract-city-diagnostic)
     cat "$BASE/gopark-current-sha"
     docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
