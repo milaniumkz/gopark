@@ -3,6 +3,7 @@ export interface CreateContractDto {
   driverPrintProfile?: DriverPrintProfile;
   driverId: string;
   carId: string;
+  conclusionCity?: string;
   contractNumber?: string;
   principalAmount: number;
   financedAmount: number;

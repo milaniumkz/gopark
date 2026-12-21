@@ -1,3 +1,4 @@
+import {ContractCityField} from "../ui/ContractCityField";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import {DRIVER_PRINT_PROFILE_FIELDS,VEHICLE_PRINT_PROFILE_FIELDS,type ContractPrintValues} from "@gopark/contracts";
@@ -261,6 +262,7 @@ function getDashboardPeriodRange(period: "today" | "week" | "month" | "year"): {
 }
 
 export function DashboardPage() {
+  const [quickConclusionCity,setQuickConclusionCity]=useState("");
   const [quickDriverMiddleName, setQuickDriverMiddleName] = useState("");
   const [quickDriverPrintProfile, setQuickDriverPrintProfile] = useState<DriverPrintProfile>({});
   const [createdContractResult, setCreatedContractResult] = useState<ContractListItem | null>(null);
@@ -846,6 +848,7 @@ export function DashboardPage() {
         mileage: toOptionalNumber(quickMileage),
         },
         contract: {
+        conclusionCity: quickConclusionCity.trim(),
         driverPrintProfile: {...quickDriverPrintProfile, driverPassport: quickDriverPassportNumber || undefined,relativeContact:quickDriverNearestRelativePhone||undefined},
         principalAmount: Number(quickPrincipalAmount),
         financedAmount: Number(quickPrincipalAmount),
@@ -877,6 +880,7 @@ export function DashboardPage() {
       });
 
       intakeRestore.current={contractId:contract.id,restore:(printValues)=>{
+          setQuickConclusionCity(quickConclusionCity);
           setEditingIntake({contractId:contract.id,driverId:driver.id,carId:car.id,contractNumber:contract.contractNumber});
           setQuickDriverPrintProfile(quickDriverPrintProfile);
           setQuickDriverMiddleName(quickDriverMiddleName);
@@ -928,6 +932,7 @@ export function DashboardPage() {
       );
       setQuickDriverPrintProfile({});
       setQuickDriverMiddleName("");
+      setQuickConclusionCity("");
       setQuickDriverFirstName("");
       setQuickDriverLastName("");
       setQuickDriverPhone("");
@@ -1321,7 +1326,7 @@ export function DashboardPage() {
               {!canUseQuickCreate ? (
                 <ReadOnlyNotice message="Для полного сценария нужны права на создание водителя, авто и договора." />
               ) : null}
-              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label><ContractCreatorField/></div>
+              <div className="form-grid"><label className="field-group"><span>Номер договора</span><input value={quickContractNumber} readOnly title="Номер назначается автоматически при сохранении" placeholder="Номер договора" /></label><ContractCityField value={quickConclusionCity} onChange={setQuickConclusionCity}/><ContractCreatorField/></div>
               <p className="quick-form__title">Водитель</p>
               <div className="form-grid">
                 <label className="field-group"><span>Имя *</span><input required value={quickDriverFirstName} onChange={(event)=>{setQuickDriverFirstName(event.target.value);setQuickDriverPrintProfile(current=>({...current,driverName:[quickDriverLastName,event.target.value,quickDriverMiddleName].filter(Boolean).join(" ")}));}} placeholder="Имя" /></label>

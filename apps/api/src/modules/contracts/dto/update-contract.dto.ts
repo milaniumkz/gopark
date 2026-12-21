@@ -2,6 +2,7 @@ import type { DriverPrintProfile, ContractListItem } from "@gopark/contracts";
 
 export class UpdateContractDto {
   driverPrintProfile?: DriverPrintProfile;
+  conclusionCity?: string;
   contractNumber?: string;
   principalAmount?: number;
   financedAmount?: number;

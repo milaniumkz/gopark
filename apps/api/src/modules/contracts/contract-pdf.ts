@@ -34,7 +34,7 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     const index=nodes.findIndex(child=>child.type==="printField"&&["signedDate","contractDate","terminationDate"].includes(String(child.attrs?.key)));
     if(index<1||nodes.slice(index+1).some(child=>printNodeText(child,values).trim()))return null;
     const placeText=nodes.slice(0,index).map(child=>printNodeText(child,values)).join("").trim();
-    if(!/^г\.\s*\S/u.test(placeText)||nodes.slice(0,index).some(child=>child.type==="printField"))return null;
+    if(!/^г\.\s*\S/u.test(placeText)||nodes.slice(0,index).some(child=>child.type==="printField"&&child.attrs?.key!=="contractCity"))return null;
     const placeNodes=nodes.slice(0,index).map((child,i)=>i===index-1&&child.type==="text"?{...child,text:(child.text??"").trimEnd()}:child);
     return {
       place:{...n,attrs:{...n.attrs,textAlign:"left"},content:placeNodes},

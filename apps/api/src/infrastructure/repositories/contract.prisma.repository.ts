@@ -204,6 +204,7 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: true,
           status: true,
           contractNumber: true,
+          conclusionCity: true,
           principalAmount: true,
           createdAt: true,
           financedAmount: true,
@@ -288,6 +289,7 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: contract.carId,
           status: contract.status,
           contractNumber: contract.contractNumber,
+        conclusionCity: contract.conclusionCity??null,
           principalAmount: decimalToNumber(contract.principalAmount),
           createdAt: contract.createdAt.toISOString(),
           financedAmount: decimalToNumber(contract.financedAmount),
@@ -339,6 +341,7 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: true,
           status: true,
           contractNumber: true,
+          conclusionCity: true,
           financedAmount: true,
           installmentAmount: true,
           monthlyInsuranceAmount: true,
@@ -428,6 +431,7 @@ export class ContractPrismaRepository implements ContractRepository {
         carId: contract.carId,
         status: contract.status,
         contractNumber: contract.contractNumber,
+        conclusionCity: contract.conclusionCity??null,
         financedAmount: decimalToNumber(contract.financedAmount),
         installmentAmount: decimalToNumber(contract.installmentAmount),
         monthlyInsuranceAmount: decimalToNumber(contract.monthlyInsuranceAmount ?? 0) || null,
@@ -566,6 +570,7 @@ export class ContractPrismaRepository implements ContractRepository {
             createdAt: new Date(),
             createdByUserId: input.createdByUserId ?? null,
             createdByName: input.createdByName ?? null,
+            conclusionCity: input.conclusionCity??null,
             status: "active",
             contractNumber,
             principalAmount: input.principalAmount,
@@ -688,6 +693,7 @@ export class ContractPrismaRepository implements ContractRepository {
         carId: contract.carId,
         status: contract.status,
         contractNumber: contract.contractNumber,
+        conclusionCity: contract.conclusionCity??null,
         financedAmount: decimalToNumber(contract.financedAmount),
         installmentAmount: decimalToNumber(contract.installmentAmount),
         monthlyInsuranceAmount,
@@ -720,6 +726,7 @@ export class ContractPrismaRepository implements ContractRepository {
       driverId: input.driverId,
       carId: input.carId,
       status: contractStatus,
+      conclusionCity: input.conclusionCity??null,
       contractNumber: nextContractNumber(seedContracts.map((item) => item.contractNumber)),
       financedAmount: input.financedAmount,
       installmentAmount: input.installmentAmount,
@@ -748,6 +755,7 @@ export class ContractPrismaRepository implements ContractRepository {
           carId: true,
           status: true,
           contractNumber: true,
+          conclusionCity: true,
           principalAmount: true,
           financedAmount: true,
           installmentAmount: true,
@@ -830,6 +838,7 @@ export class ContractPrismaRepository implements ContractRepository {
           data: {
             status: nextStatus,
             contractNumber: nextContractNumber,
+            conclusionCity: input.conclusionCity===undefined?current.conclusionCity:input.conclusionCity,
             principalAmount: nextPrincipalAmount,
             financedAmount: nextFinancedAmount,
             installmentAmount: storedInstallmentAmount,
@@ -966,6 +975,7 @@ export class ContractPrismaRepository implements ContractRepository {
 
     listItem.status = input.status ?? listItem.status;
     listItem.contractNumber = input.contractNumber?.trim() || listItem.contractNumber;
+    if(input.conclusionCity!==undefined)listItem.conclusionCity=input.conclusionCity;
     listItem.financedAmount = nextFinancedAmount;
     listItem.installmentAmount = nextInstallmentAmount;
     listItem.monthlyInsuranceAmount = input.monthlyInsuranceAmount ?? listItem.monthlyInsuranceAmount ?? null;

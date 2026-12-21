@@ -437,6 +437,7 @@ model Contract {
   createdByName     String? @map("created_by_name")
   printDetails      Json? @map("print_details")
   terminationPrintDetails Json? @map("termination_print_details")
+  conclusionCity String? @map("conclusion_city")
   version           Int            @default(1)
   createdAt         DateTime       @default(now()) @map("created_at")
   updatedAt         DateTime       @updatedAt @map("updated_at")

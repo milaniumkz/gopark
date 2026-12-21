@@ -1,3 +1,4 @@
+import {ContractCityField} from "../ui/ContractCityField";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import {inSectionPeriod} from "../lib/section-period";
 import { contractPrintDraftKey, contractPrintDraftChanges } from "../lib/contract-print-draft";
@@ -50,6 +51,7 @@ export function ContractDetailPage() {
   const [printContractId, setPrintContractId] = useState<string | null>(null);
   const { session } = useAuth();
   const { contractId } = useParams<{ contractId: string }>();
+  const [editConclusionCity,setEditConclusionCity]=useState("");
   const [editContractNumber, setEditContractNumber] = useState("");
   const [editPrincipalAmount, setEditPrincipalAmount] = useState("");
   const [editFinancedAmount, setEditFinancedAmount] = useState("");
@@ -142,6 +144,7 @@ export function ContractDetailPage() {
 
   useEffect(() => {
     setEditContractNumber(api.data?.contractNumber ?? "");
+    setEditConclusionCity(api.data?.conclusionCity??"");
     setEditPrincipalAmount(api.data?.principalAmount?.toString() ?? "");
     setEditFinancedAmount(api.data?.financedAmount?.toString() ?? "");
     setEditInstallmentAmount(api.data?.installmentAmount?.toString() ?? "");
@@ -183,6 +186,7 @@ export function ContractDetailPage() {
       await patchJson(`contracts/${api.data.id}`, {
         driverPrintProfile: editDriverPrintProfile,
         contractNumber: editContractNumber.trim(),
+        conclusionCity: editConclusionCity.trim(),
         principalAmount: editPrincipalAmount.trim() ? Number(editPrincipalAmount) : undefined,
         financedAmount: editFinancedAmount.trim() ? Number(editFinancedAmount) : undefined,
         installmentAmount: editInstallmentAmount.trim() ? Number(editInstallmentAmount) : undefined,
@@ -430,7 +434,7 @@ export function ContractDetailPage() {
                   <label className="field-group"><span>Телефон водителя</span><input readOnly value={driverRecord?.phone??""}/></label>
                   <label className="field-group"><span>Автомобиль</span><input readOnly value={vehicleLabel}/></label>
                   <label className="field-group"><span>Марка и модель</span><input readOnly value={(vehiclesApi.data??[]).filter(v=>v.id===api.data?.carId).map(v=>`${v.make} ${v.model}`).join("")}/></label>
-                  <label className="field-group"><span>Номер договора *</span><input required value={editContractNumber} onChange={(event) => setEditContractNumber(event.target.value)} placeholder="Номер договора" /></label>
+                  <ContractCityField value={editConclusionCity} onChange={setEditConclusionCity}/><label className="field-group"><span>Номер договора *</span><input required value={editContractNumber} onChange={(event) => setEditContractNumber(event.target.value)} placeholder="Номер договора" /></label>
                   <label className="field-group"><span>Сумма договора *</span><input required value={editPrincipalAmount} onChange={(event) => setEditPrincipalAmount(event.target.value)} placeholder="Сумма договора" inputMode="numeric" /></label>
                   <label className="field-group"><span>Основной долг договора *</span><input required value={editFinancedAmount} onChange={(event) => setEditFinancedAmount(event.target.value)} placeholder="Рабочий контур" inputMode="numeric" /></label>
                   <label className="field-group"><span>Ежедневный платёж *</span><input required value={editInstallmentAmount} onChange={(event) => setEditInstallmentAmount(event.target.value)} placeholder="Ежедневный платёж" inputMode="numeric" /></label>
