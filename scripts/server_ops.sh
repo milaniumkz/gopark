@@ -38,7 +38,7 @@ for release in ordered:
   if not target.is_file() or target.is_symlink():continue
   key=(name,target.stat().st_size,digest(target))
   reference=seen.get(key)
-  if reference is not None and reference.is_file() and release not in keep and shutil.disk_usage(base).free<2*1024**3:
+  if reference is not None and reference.is_file() and release not in keep and shutil.disk_usage(base).free<4*1024**3:
    # Hash again directly against the retained file immediately before removal.
    if digest(target)==digest(reference):
     size=target.stat().st_size;target.unlink();removed+=1;bytes_removed+=size
