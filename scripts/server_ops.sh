@@ -12,6 +12,36 @@ compose() {
 }
 
 case "$OPERATION" in
+  contract-preliminary-preview-diagnostic)
+    test "$(cat "$BASE/gopark-current-sha")" = 549099e32bf041ee6e62f21010d64348e7be13e7
+    cat "$BASE/gopark-current-sha"
+    docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec gopark-crm-web sh -c 'grep -q "Распечатать предварительный экземпляр" /usr/share/nginx/html/assets/ContractPrintDialog-*.js && grep -q "contracts/preview-draft" /usr/share/nginx/html/assets/ContractPrintDialog-*.js && grep -q "Сохранить договор" /usr/share/nginx/html/assets/ContractPrintDialog-*.js'
+    echo 'CRM preliminary-preview controls: ok'
+    docker exec -i gopark-api node --input-type=module <<'PRELIMINARYJS'
+import'./apps/api/node_modules/reflect-metadata/Reflect.js';
+import{createRequire}from'node:module';import{randomUUID}from'node:crypto';
+const require=createRequire(import.meta.url),{PrismaClient}=require('./apps/api/node_modules/@prisma/client');
+const{ContractPrintService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-print.service.js');
+const{ContractTemplatesService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-templates.service.js');
+const{fixturePrintValues}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-print.fixture.js');
+const p=new PrismaClient(),templates=new ContractTemplatesService(),printing=new ContractPrintService(templates);
+try{
+ const owner=await p.user.findFirst({where:{role:'owner',status:'active'},select:{id:true}});if(!owner)throw Error('Owner account unavailable');
+ const settings=await p.settings.findFirst({orderBy:{updatedAt:'desc'},select:{companies:true}});const companyName=settings?.companies[0];if(!companyName)throw Error('Company configuration unavailable');
+ const unique=`preliminary-diagnostic-${randomUUID()}`;
+ const draft={driver:{firstName:'Проверка',lastName:'Предварительного экземпляра',phone:unique,companyName},car:{vin:unique,plateNumber:unique,make:'Проверка',model:'Черновик',companyName},contract:{conclusionCity:'Бишкек',principalAmount:2300,installmentAmount:2300,startDate:'2026-12-23',endDate:'2026-12-23'}};
+ const actor={id:owner.id,role:'owner'},prepared=await printing.prepareDraft(draft,actor);
+ const pdf=await printing.previewDraft({draft,values:{...fixturePrintValues(),contractNumber:'FORGED-999999',supplementNumber:prepared.values.supplementNumber},templateRevision:prepared.templateRevision},actor);
+ const marker=Buffer.from('\ufeffПредварительный экземпляр договора — без номера','utf16le').swap16();
+ if(pdf.subarray(0,5).toString()!=='%PDF-'||!pdf.includes(marker))throw Error('Preliminary PDF is not correctly marked');
+ const createdDrivers=await p.driver.count({where:{phone:unique}}),createdCars=await p.car.count({where:{vin:unique}}),createdContracts=await p.contract.count({where:{car:{vin:unique}}});
+ if(createdDrivers||createdCars||createdContracts||prepared.saved)throw Error('Preview wrote a business record');
+ console.log(JSON.stringify({preliminaryPdf:'ok',preliminaryMetadata:true,saved:false,createdDrivers,createdCars,createdContracts}));
+}finally{await Promise.all([printing.onModuleDestroy(),templates.onModuleDestroy(),p.$disconnect()]);}
+PRELIMINARYJS
+    ;;
   storage-maintenance-cleanup)
     python3 /tmp/gopark-storage-maintenance.py cleanup
     ;;
