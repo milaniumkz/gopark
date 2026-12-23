@@ -17,6 +17,9 @@ case "$OPERATION" in
     cat "$BASE/gopark-current-sha"
     docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
     curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec gopark-crm-web sh -c 'grep -q "Сохранить договор" /usr/share/nginx/html/assets/ContractPrintDialog-*.js && grep -q "contracts/print-draft-data" /usr/share/nginx/html/assets/ContractPrintDialog-*.js && ! grep -q "contracts/next-number" /usr/share/nginx/html/assets/ContractsPage-*.js /usr/share/nginx/html/assets/DashboardPage-*.js'
+    echo 'CRM final-save controls: ok'
+    df -h "$BASE"
     docker exec -i gopark-api node --input-type=module <<'FINALDRAFTJS'
 import'./apps/api/node_modules/reflect-metadata/Reflect.js';
 import{createRequire}from'node:module';import{randomUUID}from'node:crypto';
