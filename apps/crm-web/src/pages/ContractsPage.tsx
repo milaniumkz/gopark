@@ -1,3 +1,5 @@
+import {UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
+import {saveContractDraftPrint} from "../lib/save-contract-draft-print";
 import {ContractCityField} from "../ui/ContractCityField";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
@@ -174,8 +176,8 @@ export function ContractsPage() {
   const [newCarMileage, setNewCarMileage] = useState("");
   const [newCarColor, setNewCarColor] = useState("");
   const [newRecordCompanyName, setNewRecordCompanyName] = useState("");
-  const nextContractNumber = useApiQuery<{ contractNumber: string }>("contracts/next-number");
-  const contractNumber = editingIntake?.contractNumber ?? nextContractNumber.data?.contractNumber ?? "";
+  const [pendingDraft,setPendingDraft]=useState<ContractPrintDraftInput|null>(null);
+  const contractNumber = editingIntake?.contractNumber ?? UNSAVED_CONTRACT_NUMBER;
   const [principalAmount, setPrincipalAmount] = useState("1000000");
   const [installmentAmount, setInstallmentAmount] = useState("2300");
   const [monthlyInsuranceAmount, setMonthlyInsuranceAmount] = useState("");
@@ -452,12 +454,12 @@ export function ContractsPage() {
 
   const intakeSaving=useRef(false);
   const [intakeSaveLoading,setIntakeSaveLoading]=useState(false);
-  async function handleCreateContract():Promise<void>{
+  async function handleCreateContract(printValues?:ContractPrintValues):Promise<void>{
     if(intakeSaving.current)return;
     intakeSaving.current=true;setIntakeSaveLoading(true);
-    try{await persistContractIntake();}catch(error){setFormMessage(error instanceof Error?error.message:"Не удалось сохранить договор.");}finally{intakeSaving.current=false;setIntakeSaveLoading(false);}
+    try{await persistContractIntake(printValues);}catch(error){setFormMessage(error instanceof Error?error.message:"Не удалось сохранить договор.");if(printValues)throw error;}finally{intakeSaving.current=false;setIntakeSaveLoading(false);}
   }
-  async function persistContractIntake(): Promise<void> {
+  async function persistContractIntake(printValues?:ContractPrintValues): Promise<void> {
 
     if (!validateFormFields(quickFormRef.current)) {
       setFormMessage(formValidationSummary(quickFormRef.current));
@@ -508,6 +510,15 @@ export function ContractsPage() {
 
     setFormMessage(null);
 
+    if(!editingIntake&&!printValues){
+      const existingDriver=drivers.data?.find(d=>d.id===driverId),existingCar=cars.data?.find(c=>c.id===carId);
+      setPendingDraft({
+        driver:driverMode==="new"?{firstName:newDriverFirstName,lastName:newDriverLastName,middleName:newDriverMiddleName,phone:newDriverPhone,passportNumber:newDriverPassportNumber,licenseNumber:newDriverPrintProfile.driverLicenseNumber,nearestRelativePhone:newDriverNearestRelativePhone,companyName:newRecordCompanyName||undefined,printProfile:newDriverPrintProfile}:{phone:existingDriver!.phone,passportNumber:existingDriver?.passportNumber??undefined,licenseNumber:existingDriver?.licenseNumber??undefined,nearestRelativePhone:existingDriver?.nearestRelativePhone??undefined,companyName:existingDriver?.companyName??undefined,printProfile:{driverName:existingDriver?.fullName,...existingDriver?.printProfile,...existingDriverPrintProfile}},
+        car:carMode==="new"?{vin:newCarVin,plateNumber:newCarPlateNumber,make:newCarMake,model:newCarModel,productionYear:newCarProductionYear?Number(newCarProductionYear):undefined,color:newCarColor,companyName:newRecordCompanyName||undefined,printProfile:newCarPrintProfile}:{vin:existingCar!.vin,plateNumber:existingCar!.plateNumber,make:existingCar?.make??"",model:existingCar?.model??"",productionYear:existingCar?.productionYear??undefined,color:existingCar?.color??undefined,companyName:existingCar?.companyName??undefined,printProfile:existingCar?.printProfile},
+        contract:{conclusionCity:conclusionCity.trim(),principalAmount:Number(principalAmount),installmentAmount:Number(installmentAmount),startDate,endDate,monthlyInsuranceAmount:toOptionalNumber(monthlyInsuranceAmount),monthlyGpsAmount:toOptionalNumber(monthlyGpsAmount),insuranceBillingMode:insuranceMode,gpsBillingMode:gpsMode}
+      });
+      return;
+    }
     const resolvedDriver = driverMode === "new"
       ? await (editingIntake ? (input:Parameters<typeof createDriver.mutate>[0])=>patchJson<DriverListItem,typeof input>(`drivers/${editingIntake.driverId}`,input) : createDriver.mutate)({
           firstName: newDriverFirstName.trim(),
@@ -611,6 +622,11 @@ export function ContractsPage() {
         requestAnimationFrame(()=>quickFormRef.current?.scrollIntoView({block:"start"}));
     }};
     setCreatedContractResult(createdContract);
+    if(printValues){
+      const warning=await saveContractDraftPrint(createdContract.id,createdContract.contractNumber,printValues,session.requestUserRole,session.requestUserId);
+      if(warning)setFormMessage(warning);
+      setPendingDraft(null);
+    }
     setPrintContractId(createdContract.id);
     const nextSearchParams = new URLSearchParams(searchParams);
     nextSearchParams.delete("driverId");
@@ -619,7 +635,6 @@ export function ContractsPage() {
     setNewRecordCompanyName(defaultContractCompany);
     setDriverId("");
     setCarId("");
-    void nextContractNumber.refetch({ silent: true }).catch(() => undefined);
     setConclusionCity("");
     setPrincipalAmount("");
     setInstallmentAmount("");
@@ -741,6 +756,14 @@ export function ContractsPage() {
     <section className="page-stack contracts-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
       {terminationContractId?<ContractPrintDialog contractId={terminationContractId} documentId="termination" onClose={()=>setTerminationContractId(null)} canPrepare={canCreateContract} onConfirmTermination={()=>handleContractStatusUpdate(terminationContractId,"terminated",true)}/>:null}
+      {pendingDraft?<ContractPrintDialog draftInput={pendingDraft} onSaveDraft={handleCreateContract} onClose={()=>setPendingDraft(null)} onBackToContract={(values)=>{
+        if(values){
+          const profile=Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,values[key]]));
+          if(driverMode==="new"){setNewDriverPrintProfile(profile);setNewDriverPhone(values.driverPhone);setNewDriverPassportNumber(values.driverPassport);setNewDriverNearestRelativePhone(values.relativeContact);}else setExistingDriverPrintProfile(profile);
+          if(carMode==="new"){setNewCarPrintProfile(Object.fromEntries(VEHICLE_PRINT_PROFILE_FIELDS.map(key=>[key,values[key]])));setNewCarProductionYear(values.vehicleYear);setNewCarColor(values.vehicleColor);}
+        }
+        setPendingDraft(null);
+      }}/>:null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard">
         <div className="hero-card__main">
@@ -939,7 +962,7 @@ export function ContractsPage() {
               ) : null}
               <div className="toolbar">
                 <button disabled={intakeSaveLoading || createContract.loading || createDriver.loading || createCar.loading} onClick={() => void handleCreateContract()}>
-                  {createContract.loading || createDriver.loading || createCar.loading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Создать договор"}
+                  {createContract.loading || createDriver.loading || createCar.loading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Продолжить к реквизитам"}
                 </button>
               </div>
               <p className="panel-note">

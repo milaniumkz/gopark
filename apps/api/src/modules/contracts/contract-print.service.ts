@@ -1,3 +1,5 @@
+import {normalizeContractCity,UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
+import {readPrintProfile} from "./contract-print-profiles.service.js";
 import {inferContractCity} from "@gopark/contracts";
 import {regularContractTemplates} from "@gopark/contracts";
 import {VehicleCatalogService} from "../vehicle-catalog/vehicle-catalog.service.js";
@@ -53,6 +55,45 @@ export class ContractPrintService implements OnModuleDestroy {
   async prepare(id:string,user:RequestUser|null,applySavedValues=true):Promise<ContractPrintPreparation>{
     const {row,creator,creatorName}=await this.source(id);
     const actor=user?await this.users.findByRequestPrincipal(user.id,user.role):null;
+    return this.prepareSource(row,creator,creatorName,actor,user,applySavedValues);
+  }
+  async prepareDraft(input:ContractPrintDraftInput,user:RequestUser|null):Promise<ContractPrintPreparation>{
+    const object=(value:unknown):value is Record<string,unknown>=>!!value&&typeof value==="object"&&!Array.isArray(value);
+    if(!object(input)||!object(input.driver)||!object(input.car)||!object(input.contract))throw new BadRequestException("Некорректные данные формы договора");
+    const text=(value:unknown,required=false)=>{
+      if(value===undefined&&!required)return undefined;
+      if(typeof value!=="string"||value.length>1000||/[\u0000-\u001f]/.test(value)||(required&&!value.trim()))throw new BadRequestException("Проверьте текстовые поля договора");
+      return value.trim();
+    };
+    const date=(value:unknown)=>{const v=text(value,true)!;if(!/^\d{4}-\d{2}-\d{2}$/.test(v)||!Number.isFinite(Date.parse(v))||new Date(v).toISOString().slice(0,10)!==v)throw new BadRequestException("Укажите корректные даты договора");return new Date(v);};
+    const amount=(value:unknown,required=false)=>{if(value===undefined&&!required)return 0;if(typeof value!=="number"||!Number.isFinite(value)||value<0||(required&&value<=0)||value>=1e12)throw new BadRequestException("Проверьте суммы договора");return value;};
+    const driver={companyName:undefined as string|undefined,...Object.fromEntries(["firstName","lastName","middleName","passportNumber","licenseNumber","nearestRelativePhone","companyName"].map(k=>[k,text((input.driver as any)[k])])),phone:text(input.driver.phone,true),contractPrintProfile:{...readPrintProfile(input.driver.printProfile??{},DRIVER_PRINT_PROFILE_FIELDS),...readPrintProfile(input.contract.driverPrintProfile??{},DRIVER_PRINT_PROFILE_FIELDS)}};
+    const car={...Object.fromEntries(["vin","plateNumber","make","model"].map(k=>[k,text((input.car as any)[k],true)])),companyName:text(input.car.companyName),color:text(input.car.color),productionYear:input.car.productionYear,contractPrintProfile:readPrintProfile(input.car.printProfile??{},Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>k.startsWith("vehicle")))};
+    if(car.productionYear!==undefined&&(!Number.isInteger(car.productionYear)||car.productionYear<1886||car.productionYear>2200))throw new BadRequestException("Проверьте год выпуска автомобиля");
+    const companies=await this.profiles.companies(user);
+    const company=driver.companyName??car.companyName??user?.companyName??companies[0]?.companyName;
+    if(!company||!companies.some(c=>c.companyName===company)||driver.companyName&&car.companyName&&driver.companyName!==car.companyName)throw new BadRequestException("Компания недоступна");
+    driver.companyName=company;car.companyName=company;
+    const actor=user?await this.users.findByRequestPrincipal(user.id,user.role):null;
+    if(!actor)throw new BadRequestException("Не удалось определить создателя договора");
+    const own=await this.profiles.own(user);
+    const creator={id:actor.id,contractPrintProfile:own.profile};
+    const c=input.contract,startDate=date(c.startDate),endDate=date(c.endDate);
+    if(endDate<startDate)throw new BadRequestException("Дата окончания раньше начала договора");
+    const insurance=amount(c.monthlyInsuranceAmount),gps=amount(c.monthlyGpsAmount);
+    let conclusionCity:string;try{conclusionCity=normalizeContractCity(c.conclusionCity);}catch(error){throw new BadRequestException(error instanceof Error?error.message:"Укажите город");}
+    const row={driver,car,printDetails:null,contractNumber:UNSAVED_CONTRACT_NUMBER,conclusionCity,startDate,endDate,principalAmount:amount(c.principalAmount,true),installmentAmount:amount(c.installmentAmount,true),monthlyInsuranceAmount:insurance,monthlyGpsAmount:gps,obligations:[{metadata:{insuranceAmount:c.insuranceBillingMode==="daily"?insurance:0,gpsAmount:c.gpsBillingMode==="daily"?gps:0}}]};
+    return this.prepareSource(row,creator,own.representativeName,actor,user,false);
+  }
+  async validateDraft(input:{draft:ContractPrintDraftInput;values:ContractPrintValues},user:RequestUser|null){
+    if(!input?.draft||!input?.values||typeof input.values!=="object"||Array.isArray(input.values))throw new BadRequestException("Некорректные реквизиты договора");
+    const prepared=await this.prepareDraft(input.draft,user);
+    const values={...prepared.values,...readPrintProfile(input.values,Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!readOnly.has(k)&&!k.startsWith("termination")))} as ContractPrintValues;
+    const templates=regularContractTemplates(completeContractPrintTemplates(await this.templates.get()));
+    assertDriverLicenseProfile(values);validatePrintValues(values,templates);
+    return {valid:true};
+  }
+  private async prepareSource(row:any,creator:any,creatorName:string,actor:any,user:RequestUser|null,applySavedValues:boolean):Promise<ContractPrintPreparation>{
     const snapshot=row.printDetails as Snapshot|null;
     if(snapshot&&(user?.role==="auditor"||(user?.role==="manager"&&user.managerLevel!=="senior")))return{values:snapshot.values,canSaveProfile:false,saved:true,templateRevision:snapshot.templates.revision,documentCount:snapshot.templates.documents.length,documentTitles:snapshot.templates.documents.map(d=>d.title)};
 
