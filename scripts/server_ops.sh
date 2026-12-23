@@ -12,6 +12,9 @@ compose() {
 }
 
 case "$OPERATION" in
+  storage-maintenance-inventory)
+    python3 /tmp/gopark-storage-maintenance.py
+    ;;
   contract-final-save-diagnostic)
     test "$(cat "$BASE/gopark-current-sha")" = 364d833f4cab6548faf9e66579acffc06f463fe4
     cat "$BASE/gopark-current-sha"
