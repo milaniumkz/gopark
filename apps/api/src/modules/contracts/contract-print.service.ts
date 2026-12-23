@@ -1,4 +1,4 @@
-import {normalizeContractCity,UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
+import {normalizeContractCity,UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput,type ContractDraftPrintRequest} from "@gopark/contracts";
 import {readPrintProfile} from "./contract-print-profiles.service.js";
 import {inferContractCity} from "@gopark/contracts";
 import {regularContractTemplates} from "@gopark/contracts";
@@ -85,13 +85,22 @@ export class ContractPrintService implements OnModuleDestroy {
     const row={driver,car,printDetails:null,contractNumber:UNSAVED_CONTRACT_NUMBER,conclusionCity,startDate,endDate,principalAmount:amount(c.principalAmount,true),installmentAmount:amount(c.installmentAmount,true),monthlyInsuranceAmount:insurance,monthlyGpsAmount:gps,obligations:[{metadata:{insuranceAmount:c.insuranceBillingMode==="daily"?insurance:0,gpsAmount:c.gpsBillingMode==="daily"?gps:0}}]};
     return this.prepareSource(row,creator,own.representativeName,actor,user,false);
   }
-  async validateDraft(input:{draft:ContractPrintDraftInput;values:ContractPrintValues},user:RequestUser|null){
+  private async validatedDraft(input:ContractDraftPrintRequest,user:RequestUser|null){
     if(!input?.draft||!input?.values||typeof input.values!=="object"||Array.isArray(input.values))throw new BadRequestException("Некорректные реквизиты договора");
     const prepared=await this.prepareDraft(input.draft,user);
     const values={...prepared.values,...readPrintProfile(input.values,Object.keys(CONTRACT_PRINT_FIELDS).filter(k=>!readOnly.has(k)&&!k.startsWith("termination")))} as ContractPrintValues;
     const templates=regularContractTemplates(completeContractPrintTemplates(await this.templates.get()));
+    if(input.templateRevision!==undefined&&input.templateRevision!==templates.revision)throw new BadRequestException("Шаблоны документов изменились. Откройте реквизиты заново и проверьте новый предпросмотр.");
     assertDriverLicenseProfile(values);validatePrintValues(values,templates);
-    return {valid:true};
+    return {values,templates};
+  }
+  async validateDraft(input:ContractDraftPrintRequest,user:RequestUser|null){
+    await this.validatedDraft(input,user);return {valid:true};
+  }
+  async previewDraft(input:ContractDraftPrintRequest,user:RequestUser|null):Promise<Buffer>{
+    const {values,templates}=await this.validatedDraft(input,user);
+    // No database writes, document snapshots or number reservation before final save.
+    return renderContractPdf(templates,{...values,contractNumber:"________",supplementNumber:values.supplementNumber===UNSAVED_CONTRACT_NUMBER?"________":values.supplementNumber},{preliminary:true});
   }
   private async prepareSource(row:any,creator:any,creatorName:string,actor:any,user:RequestUser|null,applySavedValues:boolean):Promise<ContractPrintPreparation>{
     const snapshot=row.printDetails as Snapshot|null;

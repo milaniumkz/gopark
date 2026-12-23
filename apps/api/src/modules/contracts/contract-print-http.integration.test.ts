@@ -45,13 +45,25 @@ test("HTTP contract creation and printing accept optional blank addresses and st
   const companies=await (await request("contract-print-profiles/companies",undefined,"GET")).json();
   const companyName=companies[0].companyName;
   const unsaved={driver:{firstName:"Не сохранён",lastName:"Черновик",phone:"0509990001",companyName,printProfile:{driverLicenseNumber:values.driverLicenseNumber,driverLicenseIssuedDate:values.driverLicenseIssuedDate}},car:{vin:`UNSAVED-${suffix}`,plateNumber:`UNSAVED-${suffix}`,make:"BYD",model:"E2",productionYear:2024,companyName},contract:{conclusionCity:"Каракол",principalAmount:2300,installmentAmount:2300,startDate:"2026-12-15",endDate:"2026-12-15"}};
-  const counts=async()=>Promise.all([db.contract.count(),db.driver.count(),db.car.count(),db.obligation.count(),db.carAssignment.count(),db.auditLog.count({where:{OR:[{afterData:{path:["path"],string_starts_with:"/api/contracts/print-draft-data"}},{afterData:{path:["path"],string_starts_with:"/api/contracts/validate-draft"}}]}})]);
+  const counts=async()=>Promise.all([db.contract.count(),db.driver.count(),db.car.count(),db.obligation.count(),db.carAssignment.count(),db.auditLog.count({where:{OR:[{afterData:{path:["path"],string_starts_with:"/api/contracts/print-draft-data"}},{afterData:{path:["path"],string_starts_with:"/api/contracts/validate-draft"}},{afterData:{path:["path"],string_starts_with:"/api/contracts/preview-draft"}}]}})]);
   const beforeDraft=await counts(),numberBefore=(await(await request("contracts/next-number",undefined,"GET")).json()).contractNumber;
   const ownBefore=(await db.user.findUniqueOrThrow({where:{id:ownerId}})).contractPrintProfile;
   for(let attempt=0;attempt<3;attempt++){
     const response=await request("contracts/print-draft-data",unsaved);assert.equal(response.status,201,await response.clone().text());
     const draftData=await response.json();assert.equal(draftData.saved,false);assert.equal(draftData.values.contractNumber,"Будет присвоен при сохранении");assert.equal(draftData.values.representativeName,"Печать Тест");assert.equal(draftData.values.vehiclePower,specifications.vehiclePower);
   }
+  const draftPreparation=await (await request("contracts/print-draft-data",unsaved)).json();
+  const previewInput={draft:unsaved,values:{...values,contractNumber:"FORGED-999999",supplementNumber:"Будет присвоен при сохранении"},templateRevision:draftPreparation.templateRevision};
+  for(let attempt=0;attempt<3;attempt++){
+    const preview=await request("contracts/preview-draft",previewInput);
+    assert.equal(preview.status,201,await preview.clone().text());assert.match(preview.headers.get("content-type")??"",/application\/pdf/);
+    assert.match(preview.headers.get("content-disposition")??"",/gopark-contract-preview\.pdf/);
+    const pdf=Buffer.from(await preview.arrayBuffer());assert.equal(pdf.subarray(0,5).toString(),"%PDF-");assert.ok(!pdf.includes(Buffer.from("FORGED-999999")),"unassigned number cannot be forged into preliminary PDF");
+  }
+  assert.equal((await request("contracts/preview-draft",{...previewInput,values:{...values,driverInn:""}})).status,400);
+  assert.equal((await request("contracts/preview-draft",{...previewInput,templateRevision:"obsolete"})).status,400);
+  assert.equal((await request("contracts/validate-draft",{...previewInput,templateRevision:"obsolete"})).status,400);
+  assert.ok([401,403].includes((await request("contracts/preview-draft",previewInput,"POST",false)).status));
   const validDraft=await request("contracts/validate-draft",{draft:unsaved,values});assert.equal(validDraft.status,201,await validDraft.clone().text());
   assert.equal((await request("contracts/validate-draft",{draft:unsaved,values:{...values,driverInn:""}})).status,400);
   assert.equal((await request("contracts/validate-draft",{draft:unsaved,values:{...values,signedDate:"2026-02-30"}})).status,400);

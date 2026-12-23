@@ -66,3 +66,15 @@ test("supplement title can omit its number and insert any known field without re
  const pdf=await renderContractPdf({...draft,documents:[supplement]},values);assert.equal(pdf.subarray(0,5).toString(),"%PDF-");
  if(process.env.CONTRACT_PRINT_SAMPLE_PATH)await writeFile("/tmp/fields-supplement.pdf",pdf);
 });
+
+test("preliminary PDF keeps pagination, marks its metadata and never marks the final packet",async()=>{
+  const values={...fixturePrintValues(),contractNumber:"________",supplementNumber:"________"};
+  const final=await renderContractPdf(DEFAULT_CONTRACT_PRINT_TEMPLATES,values);
+  const preliminary=await renderContractPdf(DEFAULT_CONTRACT_PRINT_TEMPLATES,values,{preliminary:true});
+  const pages=(pdf:Buffer)=>(pdf.toString("latin1").match(/\/Type\s*\/Page\b/g)??[]).length;
+  assert.equal(pages(preliminary),pages(final),"preliminary footer must not add blank pages or move legal text");
+  const marker=Buffer.from("\ufeffПредварительный экземпляр договора — без номера","utf16le").swap16();
+  assert.ok(preliminary.includes(marker),"preliminary copy is clearly marked in PDF metadata");
+  assert.ok(!final.includes(marker),"regular documents keep their normal title");
+  if(process.env.CONTRACT_PRELIMINARY_SAMPLE_PATH)await writeFile(process.env.CONTRACT_PRELIMINARY_SAMPLE_PATH,preliminary);
+});

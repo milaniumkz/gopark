@@ -69,9 +69,17 @@ export class ContractsController {
 
   @Post("validate-draft")
   @Roles("owner", "admin", "finance", "manager")
-  async validateDraft(@ContractPrintBody() input:{draft:import("@gopark/contracts").ContractPrintDraftInput;values:import("@gopark/contracts").ContractPrintValues},@CurrentUser() user:RequestUser|null){
+  async validateDraft(@ContractPrintBody() input:import("@gopark/contracts").ContractDraftPrintRequest,@CurrentUser() user:RequestUser|null){
     await assertSeniorManagerOperationalWrite(this.userRepository,user);
     return this.printing.validateDraft(input,user);
+  }
+
+  @Post("preview-draft")
+  @Roles("owner", "admin", "finance", "manager")
+  async previewDraft(@ContractPrintBody() input:import("@gopark/contracts").ContractDraftPrintRequest,@CurrentUser() user:RequestUser|null){
+    await assertSeniorManagerOperationalWrite(this.userRepository,user);
+    const pdf=await this.printing.previewDraft(input,user);
+    return new StreamableFile(pdf,{type:"application/pdf",disposition:'inline; filename="gopark-contract-preview.pdf"'});
   }
 
   @Get(":contractId")

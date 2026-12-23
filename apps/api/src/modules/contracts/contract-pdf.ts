@@ -14,11 +14,11 @@ export function printNodeText(node:PrintNode,values:ContractPrintValues):string 
   if(node.type==="hardBreak")return "\n";
   return (node.content??[]).map(n=>printNodeText(n,values)).join(["doc","tableCell","tableHeader"].includes(node.type)?"\n":"");
 }
-export async function renderContractPdf(templates:ContractPrintTemplateSet, values:ContractPrintValues):Promise<Buffer>{
+export async function renderContractPdf(templates:ContractPrintTemplateSet, values:ContractPrintValues,options:{preliminary?:boolean}={}):Promise<Buffer>{
   const fontDir=[resolve(process.cwd(),"apps/api/assets/fonts"),resolve(process.cwd(),"assets/fonts")].find(p=>existsSync(resolve(p,"DejaVuSerif.ttf")));
   if(!fontDir)throw new Error("Не найден шрифт печатных документов");
   const twoCentimeters=2*72/2.54,top=40,right=40;
-  const doc=new PDFDocument({size:"A4",margins:{top,right,bottom:twoCentimeters,left:twoCentimeters},autoFirstPage:false,bufferPages:true,info:{Title:`Документы по договору № ${values.contractNumber}`,Author:values.representativeName,Creator:"GoPark CRM"}});
+  const doc=new PDFDocument({size:"A4",margins:{top,right,bottom:twoCentimeters,left:twoCentimeters},autoFirstPage:false,bufferPages:true,info:{Title:options.preliminary?"Предварительный экземпляр договора — без номера":`Документы по договору № ${values.contractNumber}`,Author:values.representativeName,Creator:"GoPark CRM"}});
   for(const [name,file]of Object.entries({regular:"DejaVuSerif.ttf",bold:"DejaVuSerif-Bold.ttf",italic:"DejaVuSerif-Italic.ttf",boldItalic:"DejaVuSerif-BoldItalic.ttf",sans:"DejaVuSans.ttf",sansBold:"DejaVuSans-Bold.ttf",sansItalic:"DejaVuSans-Oblique.ttf",sansBoldItalic:"DejaVuSans-BoldOblique.ttf"}))doc.registerFont(name,resolve(fontDir,file));
   const chunks:Buffer[]=[];
   const output=new Promise<Buffer>((done,fail)=>{doc.on("data",c=>chunks.push(c));doc.on("end",()=>done(Buffer.concat(chunks)));doc.on("error",fail);});
@@ -144,7 +144,7 @@ export async function renderContractPdf(templates:ContractPrintTemplateSet, valu
     for(const template of templates.documents){doc.addPage();for(const [index,page] of template.pages.entries()){if(index>0&&page.attrs?.pageBreakBefore&&doc.y>top+.1)doc.addPage();for(const n of page.content??[])block(n);}}
     const range=doc.bufferedPageRange();
     for(let i=range.start;i<range.start+range.count;i++){
-      doc.switchToPage(i);const oldBottom=doc.page.margins.bottom;doc.page.margins.bottom=0;doc.font("regular").fontSize(8).fillColor("#555555").text(`${i+1} / ${range.count}`,40,815,{width:515,align:"right",lineBreak:false});doc.page.margins.bottom=oldBottom;
+      doc.switchToPage(i);const oldBottom=doc.page.margins.bottom;doc.page.margins.bottom=0;doc.font("regular").fontSize(8).fillColor("#555555").text(`${i+1} / ${range.count}`,40,815,{width:515,align:"right",lineBreak:false});if(options.preliminary)doc.font("regular").fontSize(7).fillColor("#000000").text("Предварительный экземпляр. Договор не сохранён, номер не присвоен.",margin,815,{width:430,align:"left",lineBreak:false});doc.page.margins.bottom=oldBottom;
     }
     doc.end();
     return await output;
