@@ -12,6 +12,31 @@ compose() {
 }
 
 case "$OPERATION" in
+  contract-final-save-diagnostic)
+    test "$(cat "$BASE/gopark-current-sha")" = 364d833f4cab6548faf9e66579acffc06f463fe4
+    cat "$BASE/gopark-current-sha"
+    docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec -i gopark-api node --input-type=module <<'FINALDRAFTJS'
+import'./apps/api/node_modules/reflect-metadata/Reflect.js';
+import{createRequire}from'node:module';import{randomUUID}from'node:crypto';
+const require=createRequire(import.meta.url),{PrismaClient}=require('./apps/api/node_modules/@prisma/client');
+const{ContractPrintService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-print.service.js');
+const{ContractTemplatesService}=await import('./apps/api/dist/apps/api/src/modules/contracts/contract-templates.service.js');
+const{UNSAVED_CONTRACT_NUMBER}=await import('./apps/api/node_modules/@gopark/contracts/src/index.js');
+const p=new PrismaClient(),templates=new ContractTemplatesService(),printing=new ContractPrintService(templates);
+try{
+ const owner=await p.user.findFirst({where:{role:'owner',status:'active'},select:{id:true}});if(!owner)throw Error('Owner account unavailable');
+ const settings=await p.settings.findFirst({orderBy:{updatedAt:'desc'},select:{companies:true}});const companyName=settings?.companies[0];if(!companyName)throw Error('Company configuration unavailable');
+ const unique=`unsaved-diagnostic-${randomUUID()}`;
+ const input={driver:{firstName:'Проверка',lastName:'Незаключённого договора',phone:unique,companyName},car:{vin:unique,plateNumber:unique,make:'Проверка',model:'Черновик',companyName},contract:{conclusionCity:'Бишкек',principalAmount:2300,installmentAmount:2300,startDate:'2026-12-23',endDate:'2026-12-23'}};
+ for(let i=0;i<2;i++){const prepared=await printing.prepareDraft(input,{id:owner.id,role:'owner'});if(prepared.saved||prepared.values.contractNumber!==UNSAVED_CONTRACT_NUMBER)throw Error('Unsaved preparation assigned a contract number');}
+ const createdDrivers=await p.driver.count({where:{phone:unique}}),createdCars=await p.car.count({where:{vin:unique}});
+ if(createdDrivers||createdCars)throw Error('Unsaved preparation wrote an entity');
+ console.log(JSON.stringify({draftPreparation:'ok',saved:false,numberAssigned:false,createdDrivers,createdCars}));
+}finally{await Promise.all([printing.onModuleDestroy(),templates.onModuleDestroy(),p.$disconnect()]);}
+FINALDRAFTJS
+    ;;
   termination-signer-diagnostic)
     cat "$BASE/gopark-current-sha"
     docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
