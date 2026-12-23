@@ -60,6 +60,20 @@ export class ContractsController {
     return { contractNumber: await this.contractsService.getNextNumber() };
   }
 
+  @Post("print-draft-data")
+  @Roles("owner", "admin", "finance", "manager")
+  async prepareDraft(@ContractPrintBody() input:import("@gopark/contracts").ContractPrintDraftInput,@CurrentUser() user:RequestUser|null){
+    await assertSeniorManagerOperationalWrite(this.userRepository,user);
+    return this.printing.prepareDraft(input,user);
+  }
+
+  @Post("validate-draft")
+  @Roles("owner", "admin", "finance", "manager")
+  async validateDraft(@ContractPrintBody() input:{draft:import("@gopark/contracts").ContractPrintDraftInput;values:import("@gopark/contracts").ContractPrintValues},@CurrentUser() user:RequestUser|null){
+    await assertSeniorManagerOperationalWrite(this.userRepository,user);
+    return this.printing.validateDraft(input,user);
+  }
+
   @Get(":contractId")
   @Roles("owner", "admin", "finance", "auditor", "manager")
   async getContract(

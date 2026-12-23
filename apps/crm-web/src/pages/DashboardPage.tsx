@@ -1,3 +1,5 @@
+import {UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
+import {saveContractDraftPrint} from "../lib/save-contract-draft-print";
 import {ContractCityField} from "../ui/ContractCityField";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
@@ -322,8 +324,8 @@ export function DashboardPage() {
   const [quickCarPrintProfile,setQuickCarPrintProfile]=useState<VehiclePrintProfile>({});
   const [quickProductionYear, setQuickProductionYear] = useState("");
   const [quickMileage, setQuickMileage] = useState("");
-  const nextContractNumber = useApiQuery<{ contractNumber: string }>("contracts/next-number");
-  const quickContractNumber = editingIntake?.contractNumber ?? nextContractNumber.data?.contractNumber ?? "";
+  const [pendingDraft,setPendingDraft]=useState<ContractPrintDraftInput|null>(null);
+  const quickContractNumber = editingIntake?.contractNumber ?? UNSAVED_CONTRACT_NUMBER;
   const [quickPrincipalAmount, setQuickPrincipalAmount] = useState("1000000");
   const [quickDailyPayment, setQuickDailyPayment] = useState("2300");
   const [quickInsuranceAmount, setQuickInsuranceAmount] = useState("");
@@ -791,7 +793,7 @@ export function DashboardPage() {
     }
   }, [quickDailyPayment, quickDriverWeeklyDayOff, quickEndDate, quickPrincipalAmount, quickStartDate]);
 
-  async function handleQuickCreateDriverCarContract(): Promise<void> {
+  async function handleQuickCreateDriverCarContract(printValues?:ContractPrintValues): Promise<void> {
     if (quickCreateInFlight.current) return;
     if (!canUseQuickCreate) {
       setQuickCreateMessage("Для этого действия нужны права на создание водителя, авто и договора.");
@@ -818,6 +820,10 @@ export function DashboardPage() {
     }
 
 
+    if(!editingIntake&&!printValues){
+      setPendingDraft({driver:{firstName:quickDriverFirstName,lastName:quickDriverLastName,middleName:quickDriverMiddleName,phone:quickDriverPhone,passportNumber:quickDriverPassportNumber,licenseNumber:quickDriverPrintProfile.driverLicenseNumber,nearestRelativePhone:quickDriverNearestRelativePhone,companyName:quickCompanyName||undefined,printProfile:quickDriverPrintProfile},car:{vin:quickVin,plateNumber:quickPlateNumber,make:quickMake,model:quickModel,productionYear:quickProductionYear?Number(quickProductionYear):undefined,companyName:quickCompanyName||undefined,printProfile:quickCarPrintProfile},contract:{conclusionCity:quickConclusionCity.trim(),principalAmount:Number(quickPrincipalAmount),installmentAmount:Number(quickDailyPayment),startDate:quickStartDate,endDate:quickEndDate,monthlyInsuranceAmount:toOptionalNumber(quickInsuranceAmount),monthlyGpsAmount:toOptionalNumber(quickGpsAmount),insuranceBillingMode:quickInsuranceMode,gpsBillingMode:quickGpsMode}});
+      return;
+    }
     quickCreateInFlight.current = true;
     setQuickCreateLoading(true);
     setQuickCreateMessage(null);
@@ -920,6 +926,11 @@ export function DashboardPage() {
       }};
       setIsQuickCreateOpen(false);
       setCreatedContractResult(contract);
+      if(printValues){
+        const warning=await saveContractDraftPrint(contract.id,contract.contractNumber,printValues,session.requestUserRole,session.requestUserId);
+        if(warning)setQuickCreateMessage(warning);
+        setPendingDraft(null);
+      }
       setPrintContractId(contract.id);
       await Promise.all([driversApi.refetch(), vehiclesApi.refetch(), contractsApi.refetch()]);
       setQuickCreateMessage(
@@ -948,7 +959,6 @@ export function DashboardPage() {
     setQuickCarPrintProfile({});
       setQuickMileage("");
       setQuickCompanyName(defaultContractCompany);
-      void nextContractNumber.refetch({ silent: true }).catch(() => undefined);
       setQuickPrincipalAmount("");
       setQuickDailyPayment("");
       setQuickInsuranceAmount("");
@@ -964,6 +974,7 @@ export function DashboardPage() {
       setEditingIntake(null);
     } catch (quickCreateError) {
       setQuickCreateMessage(quickCreateError instanceof Error ? quickCreateError.message : "Не удалось создать водителя, авто и договор.");
+      if(printValues)throw quickCreateError;
     } finally {
       quickCreateInFlight.current = false;
       setQuickCreateLoading(false);
@@ -1244,6 +1255,10 @@ export function DashboardPage() {
   return (
     <section className="page-stack dashboard-page">
       {createdContractResult ? <article className="contract-creation-result"><strong>Договор № {createdContractResult.contractNumber} сохранён</strong><div className="row-actions"><Link className="button" to={`/contracts/${createdContractResult.id}`}>Открыть договор</Link><Link className="button" to={`/contracts/${createdContractResult.id}?edit=1`}>Редактировать</Link><button onClick={()=>setPrintContractId(createdContractResult.id)}>Документы / печать</button></div></article> : null}
+      {pendingDraft?<ContractPrintDialog draftInput={pendingDraft} onSaveDraft={handleQuickCreateDriverCarContract} onClose={()=>setPendingDraft(null)} onBackToContract={(values)=>{
+        if(values){setQuickDriverPrintProfile(Object.fromEntries(DRIVER_PRINT_PROFILE_FIELDS.map(key=>[key,values[key]])));setQuickDriverPhone(values.driverPhone);setQuickDriverPassportNumber(values.driverPassport);setQuickDriverNearestRelativePhone(values.relativeContact);setQuickCarPrintProfile(Object.fromEntries(VEHICLE_PRINT_PROFILE_FIELDS.map(key=>[key,values[key]])));setQuickProductionYear(values.vehicleYear);}
+        setPendingDraft(null);
+      }}/>:null}
       {printContractId ? <ContractPrintDialog contractId={printContractId} onClose={() => {setPrintContractId(null);intakeRestore.current=null;setEditingIntake(null);}} onBackToContract={intakeRestore.current?.contractId===printContractId?(values)=>{setPrintContractId(null);intakeRestore.current?.restore(values);}:undefined} /> : null}
       <div className="hero-card hero-card--dashboard dashboard-quick-header">
         <div className="hero-card__main">
@@ -1415,7 +1430,7 @@ export function DashboardPage() {
               </p>
               <div className="toolbar">
                 <button type="button" disabled={quickCreateLoading || !canUseQuickCreate} onClick={() => void handleQuickCreateDriverCarContract()}>
-                  {quickCreateLoading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Создать водителя, авто и договор"}
+                  {quickCreateLoading ? "Сохраняем..." : editingIntake ? "Сохранить изменения и перейти к печати" : "Продолжить к реквизитам"}
                 </button>
               </div>
               {quickCreateMessage ? <p className="panel-note">{quickCreateMessage}</p> : null}

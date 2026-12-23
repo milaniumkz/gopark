@@ -49,7 +49,9 @@ export class SystemAuditInterceptor implements NestInterceptor {
 }
 
 function shouldSkip(path: string): boolean {
-  return path.includes("/audit/logs")
+  // These POST endpoints only compute an unsaved form. Do not persist its personal data.
+  return /^\/(?:api\/)?contracts\/(?:print-draft-data|validate-draft)(?:\?|$)/.test(path)
+    || path.includes("/audit/logs")
     || path.includes("/auth/login")
     || path.includes("/auth/refresh")
     || path.includes("/auth/logout");
