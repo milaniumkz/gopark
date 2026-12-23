@@ -40,6 +40,7 @@ def verify_backup(path):
  import gzip,tarfile
  if not path.is_dir() or path.is_symlink():raise RuntimeError('Backup is not a real directory')
  subprocess.run(['gzip','-t',str(path/'database.sql.gz')],check=True,stdout=subprocess.DEVNULL)
+ subprocess.run(['gzip','-t',str(path/'configuration.tgz')],check=True,stdout=subprocess.DEVNULL)
  with gzip.open(path/'database.sql.gz','rb') as f:
   if b'PostgreSQL database dump' not in f.read(4096):raise RuntimeError('Backup is not a PostgreSQL dump')
  with tarfile.open(path/'configuration.tgz','r:gz') as archive:
@@ -110,10 +111,10 @@ def plan_cleanup(data,base=BASE,verify=True,now=None):
  for p in Path('/tmp').glob('gopark-release-*.tgz'):
   match=re.fullmatch(r'gopark-release-([0-9a-f]{40})\.tgz',p.name)
   if match and match[1] not in protected_shas and not p.is_symlink() and p.is_file() and p.stat().st_uid==os.geteuid() and p.stat().st_mtime<now-3600:remove_archives.append(str(p))
- return {'currentSha':data['currentSha'],'current':data['current'],'diskBefore':data['disk'],'keepBackups':[b['name'] for b in keep_backups],'protectedSourceDirectories':sorted(str(p) for p in protected_dirs),'protectedImageIds':sorted(protected_ids),'removeBackups':[b for b in data['backups'] if b['name'] not in {k['name'] for k in keep_backups}],'removeImages':remove_images,'removeReleases':remove_releases,'removeArchives':remove_archives,'sourcesWithPrivateFilesKept':sensitive}
+ return {'currentSha':data['currentSha'],'current':data['current'],'diskBefore':data['disk'],'keepBackups':[b['name'] for b in keep_backups],'protectedSourceDirectories':sorted(str(p) for p in protected_dirs),'protectedImageIds':sorted(protected_ids),'removeBackups':[b for b in data['backups'] if b['name'] not in {k['name'] for k in keep_backups}],'removeImages':remove_images,'removeReleases':remove_releases,'removeArchives':remove_archives,'sourcesWithPrivateFilesKept':sensitive,'looseBackupFiles':[p.name for p in backup_root.iterdir() if not p.is_dir() or p.is_symlink()]}
 
 def plan_summary(plan):
- return {'keepBackups':plan['keepBackups'],'verifiedBackups':'2','oldBackupsToRemove':str(len(plan['removeBackups'])),'oldSourceDirectoriesToRemove':str(len(plan['removeReleases'])),'oldImageReferencesToRemove':str(sum(len(im['refs']) for im in plan['removeImages'])),'oldArchivesToRemove':str(len(plan['removeArchives'])),'sourceDirectoriesKept':plan['protectedSourceDirectories'],'privateSourceDirectoriesKept':plan['sourcesWithPrivateFilesKept']}
+ return {'keepBackups':plan['keepBackups'],'verifiedBackups':'2','oldBackupsToRemove':str(len(plan['removeBackups'])),'oldSourceDirectoriesToRemove':str(len(plan['removeReleases'])),'oldImageReferencesToRemove':str(sum(len(im['refs']) for im in plan['removeImages'])),'oldArchivesToRemove':str(len(plan['removeArchives'])),'sourceDirectoriesKept':plan['protectedSourceDirectories'],'privateSourceDirectoriesKept':plan['sourcesWithPrivateFilesKept'],'looseBackupFiles':plan['looseBackupFiles']}
 
 def health():
  import urllib.request
