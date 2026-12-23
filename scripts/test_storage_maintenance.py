@@ -59,6 +59,19 @@ class StorageMaintenanceTest(unittest.TestCase):
  def test_recent_directory_mtime_does_not_pin_an_obsolete_release(self):
   self.data['releases'][3]['mtime']=self.now
   self.assertIn(self.shas[3],[r['sha'] for r in m.plan_cleanup(self.data,self.base,now=self.now)['removeReleases']])
+ def test_resume_pins_original_two_even_if_partial_delete_changes_directory_mtime(self):
+  snapshot=self.base/'.gopark-storage-inventory.json';snapshot.write_text(json.dumps(self.data))
+  self.data['backups'][2]['mtime']=self.now+1000
+  self.assertEqual(m.plan_cleanup(self.data,self.base,now=self.now)['keepBackups'],[b['name'] for b in self.data['backups'][:2]])
+ def test_backup_date_in_name_has_priority_over_directory_mtime(self):
+  self.assertLess(m.backup_created_at({'name':'gopark-old-20261221T093703Z','mtime':self.now+9999999}),m.backup_created_at({'name':'gopark-new-20261223T050221Z','mtime':0}))
+ def test_privileged_helper_refuses_any_path_outside_scoped_production_roots(self):
+  with self.assertRaisesRegex(RuntimeError,'escaped'):m.privileged_remove_tree(self.backups,self.base)
+ def test_old_standalone_backups_are_eligible_but_recent_files_and_symlinks_are_kept(self):
+  old=self.backups/'old.sql.gz';old.write_text('fixture');os.utime(old,(self.old,self.old))
+  recent=self.backups/'new.sql.gz';recent.write_text('keep')
+  link=self.backups/'linked.tgz';link.symlink_to(old)
+  self.assertEqual([b['name'] for b in m.plan_cleanup(self.data,self.base,now=self.now)['removeLooseBackups']],['old.sql.gz'])
  def test_docker_nanosecond_timestamp_supported(self):
   self.assertTrue(m.older_than_hour('2020-01-01T00:00:00.123456789Z',self.now))
 

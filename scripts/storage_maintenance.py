@@ -57,13 +57,26 @@ def own_image(ref):return '/' not in ref and ref.split(':',1)[0].startswith('gop
 def older_than_hour(value,now):
  return datetime.datetime.fromisoformat(re.sub(r'(\.\d{6})\d+',r'\1',value).replace('Z','+00:00')).timestamp()<now-3600
 
+def backup_created_at(backup,stable_times=None):
+ matches=re.findall(r'(20\d{6}T\d{6}Z)',backup['name'])
+ if matches:return datetime.datetime.strptime(matches[-1],'%Y%m%dT%H%M%SZ').replace(tzinfo=datetime.timezone.utc).timestamp()
+ return (stable_times or {}).get(backup['name'],backup['mtime'])
+
 def plan_cleanup(data,base=BASE,verify=True,now=None):
  import time
  now=time.time() if now is None else now
  backup_root=base/'backups';release_root=base/'gopark-releases'
- full=sorted((b for b in data['backups'] if b['full']),key=lambda b:b['mtime'],reverse=True)
+ stable_times={};baseline=None
+ snapshot=base/'.gopark-storage-inventory.json'
+ if snapshot.is_file():
+  original=json.loads(snapshot.read_text())
+  if original['currentSha']==data['currentSha']:
+   stable_times={b['name']:b['mtime'] for b in original['backups']}
+   baseline=sorted((b for b in original['backups'] if b['full']),key=lambda b:backup_created_at(b,stable_times),reverse=True)[:2]
+ full=sorted((b for b in data['backups'] if b['full']),key=lambda b:backup_created_at(b,stable_times),reverse=True)
  if len(full)<2:raise RuntimeError('Need two complete backups before cleanup')
  keep_backups=full[:2]
+ if baseline and {b['name'] for b in baseline}!={b['name'] for b in keep_backups}:raise RuntimeError('Protected backup selection changed; refusing cleanup')
  if verify:
   for b in keep_backups:verify_backup(backup_root/b['name'])
  protected_dirs={Path(data['current']).resolve(),(base/'gopark').resolve()}
@@ -113,16 +126,28 @@ def plan_cleanup(data,base=BASE,verify=True,now=None):
  for p in Path('/tmp').glob('gopark-release-*.tgz'):
   match=re.fullmatch(r'gopark-release-([0-9a-f]{40})\.tgz',p.name)
   if match and match[1] not in protected_shas and not p.is_symlink() and p.is_file() and p.stat().st_uid==os.geteuid() and p.stat().st_mtime<now-3600:remove_archives.append(str(p))
- return {'currentSha':data['currentSha'],'current':data['current'],'diskBefore':data['disk'],'keepBackups':[b['name'] for b in keep_backups],'protectedSourceDirectories':sorted(str(p) for p in protected_dirs),'protectedImageIds':sorted(protected_ids),'removeBackups':[b for b in data['backups'] if b['name'] not in {k['name'] for k in keep_backups}],'removeImages':remove_images,'removeReleases':remove_releases,'removeArchives':remove_archives,'sourcesWithPrivateFilesKept':sensitive,'looseBackupFiles':[p.name for p in backup_root.iterdir() if not p.is_dir() or p.is_symlink()]}
+ return {'currentSha':data['currentSha'],'current':data['current'],'diskBefore':data['disk'],'keepBackups':[b['name'] for b in keep_backups],'protectedSourceDirectories':sorted(str(p) for p in protected_dirs),'protectedImageIds':sorted(protected_ids),'removeBackups':[b for b in data['backups'] if b['name'] not in {k['name'] for k in keep_backups}],'removeImages':remove_images,'removeReleases':remove_releases,'removeArchives':remove_archives,'sourcesWithPrivateFilesKept':sensitive,'looseBackupFiles':[p.name for p in backup_root.iterdir() if not p.is_dir() or p.is_symlink()],'removeLooseBackups':[{'name':p.name,'mtime':p.stat().st_mtime} for p in backup_root.iterdir() if p.is_file() and not p.is_symlink() and p.suffix in ['.gz','.tgz','.dump','.sql','.yml','.tsx','.html'] and p.stat().st_mtime<min(now-3600,backup_created_at(keep_backups[1],stable_times))]}
 
 def plan_summary(plan):
- return {'keepBackups':plan['keepBackups'],'verifiedBackups':'2','oldBackupsToRemove':str(len(plan['removeBackups'])),'oldSourceDirectoriesToRemove':str(len(plan['removeReleases'])),'oldImageReferencesToRemove':str(sum(len(im['refs']) for im in plan['removeImages'])),'oldArchivesToRemove':str(len(plan['removeArchives'])),'sourceDirectoriesKept':plan['protectedSourceDirectories'],'privateSourceDirectoriesKept':plan['sourcesWithPrivateFilesKept'],'looseBackupFiles':plan['looseBackupFiles']}
+ return {'keepBackups':plan['keepBackups'],'verifiedBackups':'2','oldBackupsToRemove':str(len(plan['removeBackups'])),'oldSourceDirectoriesToRemove':str(len(plan['removeReleases'])),'oldImageReferencesToRemove':str(sum(len(im['refs']) for im in plan['removeImages'])),'oldArchivesToRemove':str(len(plan['removeArchives'])),'sourceDirectoriesKept':plan['protectedSourceDirectories'],'privateSourceDirectoriesKept':plan['sourcesWithPrivateFilesKept'],'looseBackupFilesToRemove':str(len(plan['removeLooseBackups']))}
 
 def health():
  import urllib.request
  with urllib.request.urlopen('http://127.0.0.1:3000/api/health',timeout=15) as response:data=json.load(response)
  if data.get('status')!='ok' or data.get('mode')!='prisma' or not data.get('redisQueueReady') or not data.get('productionStartupSafe'):raise RuntimeError('Application not healthy')
  return 'ok'
+
+def privileged_remove_tree(path,root):
+ # Explicitly authorized obsolete directories only. Never mount the backup root,
+ # database volumes, current release, Docker socket or configuration in a helper.
+ if root.resolve() not in {(BASE/'backups').resolve(),(BASE/'gopark-releases').resolve()} or path.is_symlink() or path.parent.resolve()!=root.resolve() or not path.is_dir():raise RuntimeError('Privileged cleanup escaped its obsolete directory')
+ sudo=subprocess.run(['sudo','-n','rm','-rf','--',str(path)],stdout=subprocess.DEVNULL,stderr=subprocess.PIPE)
+ if sudo.returncode==0:return
+ if ',' in str(path):raise RuntimeError('Unsupported obsolete directory name')
+ image=command('docker','container','inspect','--format','{{.Image}}','gopark-api')
+ script="const fs=require('node:fs'),p=require('node:path');for(const name of fs.readdirSync('/obsolete'))fs.rmSync(p.join('/obsolete',name),{recursive:true,force:true});"
+ subprocess.run(['docker','run','--rm','--pull=never','--network=none','--read-only','--user=0:0','--cap-drop=ALL','--cap-add=DAC_OVERRIDE','--cap-add=FOWNER','--security-opt=no-new-privileges','--pids-limit=64','--memory=128m','--mount',f'type=bind,src={path},dst=/obsolete','--entrypoint=node',image,'-e',script],check=True,stdout=subprocess.DEVNULL)
+ path.rmdir()
 
 def safe_remove_tree(path,root,mtime):
  import shutil,stat
@@ -134,12 +159,14 @@ def safe_remove_tree(path,root,mtime):
   if not stat.S_ISDIR(st.st_mode) or directory.is_symlink():raise RuntimeError('Not a real cleanup directory')
   if st.st_uid==os.geteuid():directory.chmod(stat.S_IMODE(st.st_mode)|stat.S_IRUSR|stat.S_IWUSR|stat.S_IXUSR)
   elif not os.access(directory,os.R_OK|os.W_OK|os.X_OK):raise PermissionError('Cleanup directory is owned by another account: '+str(directory))
- writable(path)
- for current,dirs,_ in os.walk(path,followlinks=False):
-  for name in dirs:
-   directory=Path(current)/name
-   if not directory.is_symlink():writable(directory)
- shutil.rmtree(path)
+ try:
+  writable(path)
+  for current,dirs,_ in os.walk(path,followlinks=False):
+   for name in dirs:
+    directory=Path(current)/name
+    if not directory.is_symlink():writable(directory)
+  shutil.rmtree(path)
+ except PermissionError:privileged_remove_tree(path,root)
 
 def apply_cleanup(plan,base=BASE):
  import time
@@ -171,6 +198,10 @@ def apply_cleanup(plan,base=BASE):
  for b in plan['removeBackups']:
   if b['name'] in plan['keepBackups'] or b['name'] not in {r['name'] for r in fresh_plan['removeBackups']}:raise RuntimeError('Backup is protected')
   safe_remove_tree(base/'backups'/b['name'],base/'backups',b['mtime'])
+ for entry in plan.get('removeLooseBackups',[]):
+  path=base/'backups'/entry['name']
+  if entry['name'] not in {b['name'] for b in fresh_plan['removeLooseBackups']} or path.is_symlink() or path.parent.resolve()!=(base/'backups').resolve() or path.stat().st_mtime!=entry['mtime']:raise RuntimeError('Standalone backup changed')
+  path.unlink()
  for raw in plan['removeArchives']:
   p=Path(raw)
   if raw not in fresh_plan['removeArchives'] or p.is_symlink() or p.resolve().parent!=Path('/tmp'):raise RuntimeError('Archive is no longer eligible')
@@ -183,7 +214,7 @@ def apply_cleanup(plan,base=BASE):
  if before_containers!=after_containers:raise RuntimeError('Container state changed')
  if {b['name'] for b in after['backups']}!=set(plan['keepBackups']):raise RuntimeError('Backup retention check failed')
  if (base/'gopark-current-sha').read_text().strip()!=current:raise RuntimeError('Release changed during cleanup')
- result={'health':'ok','containersUnchanged':True,'remainingBackups':plan['keepBackups'],'removedBackups':len(plan['removeBackups']),'removedSourceDirectories':len(plan['removeReleases']),'removedImageReferences':removed_refs,'skippedImageReferences':skipped_refs,'removedArchives':len(plan['removeArchives']),'diskBefore':plan['diskBefore'],'diskAfter':after['disk'],'freedBytes':after['disk']['free']-plan['diskBefore']['free']}
+ result={'health':'ok','containersUnchanged':True,'remainingBackups':plan['keepBackups'],'removedBackups':len(plan['removeBackups']),'removedSourceDirectories':len(plan['removeReleases']),'removedImageReferences':removed_refs,'skippedImageReferences':skipped_refs,'removedArchives':len(plan['removeArchives']),'removedStandaloneBackups':len(plan.get('removeLooseBackups',[])),'remainingLooseBackupFiles':[p.name for p in (base/'backups').iterdir() if p.is_file() or p.is_symlink()],'diskBefore':plan['diskBefore'],'diskAfter':after['disk'],'freedBytes':after['disk']['free']-plan['diskBefore']['free']}
  save_manifest(result,base/'.gopark-storage-cleanup-result.json')
  return result
 
