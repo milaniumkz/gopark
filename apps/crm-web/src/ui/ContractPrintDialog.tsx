@@ -67,10 +67,23 @@ export function ContractPrintDialog({contractId="unsaved",draftInput,onSaveDraft
     if(!validateFormFields(formRef.current)){setError(formValidationSummary(formRef.current));return;}
     const missing=prepared?Object.keys(CONTRACT_PRINT_FIELDS).filter(key=>needed(prepared,key)&&!values[key as ContractPrintField]?.trim()):[];
     if(missing.length){setError(`Заполните поля: ${missing.map(key=>CONTRACT_PRINT_FIELDS[key as ContractPrintField]).join("; ")}. Данные договора и создателя исправляются в исходной форме.`);return;}
-    saving.current=true;setBusy(true);setError("");try{if(draft){if(!onSaveDraft)throw new Error("Не задано сохранение договора");await postJson("contracts/validate-draft",{draft:draftInput,values});await onSaveDraft(values);clearContractPrintDraft(draftKey);return;}const result=await renderDocument(false,values);setBlob(result);setEditing(false);clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
+    saving.current=true;setBusy(true);setPreviewReady(false);setError("");try{const result=draft?await fetchPdf("contracts/preview-draft",{draft:draftInput,values,templateRevision:prepared?.templateRevision}):await renderDocument(false,values);setBlob(result);setEditing(false);if(!draft)clearContractPrintDraft(draftKey);}catch(e){const message=e instanceof Error?e.message:"Не удалось подготовить PDF";setError(message);for(const label of Object.values(CONTRACT_PRINT_FIELDS))if(message.includes(label))highlightFormError(formRef.current,label);}finally{saving.current=false;setBusy(false);}
+  }
+  async function saveDraft(){
+    if(!draftInput||!onSaveDraft||!values||editing||!blob||!previewReady||saving.current||!canPrepare)return;
+    saving.current=true;setBusy(true);setError("");
+    try{
+      await postJson("contracts/validate-draft",{draft:draftInput,values,templateRevision:prepared?.templateRevision});
+      await onSaveDraft(values);clearContractPrintDraft(draftKey);
+    }catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить договор");}
+    finally{saving.current=false;setBusy(false);}
   }
   async function beginEditing(){
-    if(!termination){setEditing(true);setError("");return;}
+    if(draftInput){
+      if(busy)return;setBusy(true);setError("");setEditing(true);setBlob(null);setPreviewReady(false);
+      try{const data=await postJson<ContractPrintPreparation,ContractPrintDraftInput>("contracts/print-draft-data",draftInput);setPrepared(data);setValues({...data.values,...contractPrintDraftChanges(draftKey,data.values)});}catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить реквизиты");}finally{setBusy(false);}return;
+    }
+    if(!termination){setEditing(true);setPreviewReady(false);setError("");return;}
     if(busy)return;setBusy(true);setError("");
     try{const data=await fetchJson<ContractPrintPreparation>(`${endpoint}/print-data?representative=current`);setPrepared(data);setValues(data.values);setEditing(true);}catch(e){setError(e instanceof Error?e.message:"Не удалось загрузить реквизиты сотрудника");}finally{setBusy(false);}
   }
@@ -83,7 +96,7 @@ export function ContractPrintDialog({contractId="unsaved",draftInput,onSaveDraft
   }
   async function savePersonal(){if(!values||busy||!prepared?.canSaveProfile)return;setBusy(true);setError("");try{await postJson<OwnPrintProfile,Record<string,string>>("contract-print-profiles/me",Object.fromEntries(REPRESENTATIVE_PROFILE_FIELDS.map(k=>[k,values[k]])));setNotice("Реквизиты представителя сохранены в вашем аккаунте.");}catch(e){setError(e instanceof Error?e.message:"Не удалось сохранить реквизиты");}finally{setBusy(false);}}
   function print(){try{const win=frameRef.current?.contentWindow;if(!win)throw Error();win.focus();win.print();}catch{setError("Откройте PDF отдельной вкладкой и нажмите значок принтера в просмотрщике.");}}
-  return <div className="print-dialog-overlay"><div ref={dialogRef} className="print-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-print-title" tabIndex={-1}><header><div><h2 id="contract-print-title">{draft?"Новый договор — реквизиты":termination?"Соглашение о расторжении договора":editing?"Реквизиты для печати":"Предпросмотр документов"}</h2><p>{draft?"Договор ещё не сохранён. Номер будет присвоен после сохранения.":<>Договор № {values?.contractNumber??"…"}</>} · {termination?"1 документ":`${prepared?.documentCount??5} документов`}</p></div><button type="button" disabled={busy} onClick={()=>{if(draft)clearContractPrintDraft(draftKey);onClose();}}>Закрыть</button></header><div className="print-dialog-body">
+  return <div className="print-dialog-overlay"><div ref={dialogRef} className="print-dialog" role="dialog" aria-modal="true" aria-labelledby="contract-print-title" tabIndex={-1}><header><div><h2 id="contract-print-title">{draft&&editing?"Новый договор — реквизиты":termination?"Соглашение о расторжении договора":editing?"Реквизиты для печати":"Предпросмотр документов"}</h2><p>{draft?"Договор ещё не сохранён. Номер будет присвоен после сохранения.":<>Договор № {values?.contractNumber??"…"}</>} · {termination?"1 документ":`${prepared?.documentCount??5} документов`}</p></div><button type="button" disabled={busy} onClick={()=>{if(draft)clearContractPrintDraft(draftKey);onClose();}}>Закрыть</button></header><div className="print-dialog-body">
     {notice?<p className="print-note" role="status">{notice}</p>:null}
     {error?<p className="directory-error" role="alert">{error}</p>:null}
     {busy?<p role="status">Подготовка документов…</p>:null}
@@ -96,11 +109,12 @@ export function ContractPrintDialog({contractId="unsaved",draftInput,onSaveDraft
     </div>:null}
     {!editing&&prepared?.documentTitles?<details className="print-packet-contents"><summary>Состав пакета: {prepared.documentCount} документов</summary><ol>{prepared.documentTitles.map(title=><li key={title}>{title}</li>)}</ol></details>:null}
     {!editing&&url?<iframe ref={frameRef} src={`${url}#toolbar=1&navpanes=1`} title="Предпросмотр PDF договора" className="contract-pdf-preview" onLoad={()=>setPreviewReady(true)}/>:null}
-  </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
+  </div><footer><span>{editing?"Проверьте данные перед подготовкой документов.":draft?"Предварительный экземпляр. Для окончательного оформления нажмите «Сохранить договор».":"Печать откроется в стандартном окне браузера."}</span><div className="directory-actions">
     {canPrepare ? editing ? <button type="button" disabled={busy} onClick={backToContract}>Назад к договору</button> : <button type="button" disabled={busy} onClick={()=>void beginEditing()}>Назад к редактированию</button> : <Link className="button" to={`/contracts/${contractId}`} onClick={onClose}>Открыть договор</Link>}
-    {!editing&&blob?<button onClick={()=>savePdfBlob(blob,`gopark-${documentId??"contract"}-${values?.contractNumber??contractId}.pdf`)}>Скачать PDF</button>:null}
-    {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>Отправить на печать</button>:null}
+    {!editing&&blob?<button onClick={()=>savePdfBlob(blob,draft?"gopark-contract-preview.pdf":`gopark-${documentId??"contract"}-${values?.contractNumber??contractId}.pdf`)}>{draft?"Скачать предварительный PDF":"Скачать PDF"}</button>:null}
+    {!editing&&url?<button disabled={busy||!previewReady} onClick={print}>{draft?"Распечатать предварительный экземпляр":"Отправить на печать"}</button>:null}
+    {draft&&canPrepare&&!editing&&blob?<button disabled={busy||!previewReady} onClick={()=>void saveDraft()}>Сохранить договор</button>:null}
     {termination&&onConfirmTermination&&canPrepare&&!editing&&blob&&prepared?.saved?<button disabled={busy||!previewReady} onClick={()=>void confirmTermination()}>Подтвердить расторжение</button>:null}
-    {editing&&canPrepare?<button disabled={busy||!values?.representativeName} onClick={()=>void submit()}>{draft?"Сохранить договор":"Сохранить и предпросмотр"}</button>:null}
+    {editing&&canPrepare?<button disabled={busy||!values?.representativeName} onClick={()=>void submit()}>{draft?"Предпросмотр документов":"Сохранить и предпросмотр"}</button>:null}
   </div></footer></div></div>;
 }
