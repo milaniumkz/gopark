@@ -98,7 +98,9 @@ def plan_cleanup(data,base=BASE,verify=True,now=None):
  remove_releases=[];sensitive=[]
  for rel in data['releases']:
   p=release_root/rel['sha']
-  if p.resolve() in protected_dirs or rel['mtime']>now-3600:continue
+  # A held deploy lock excludes prepared/in-progress source releases. Directory
+  # mtime can be recent solely because duplicate APK files were removed.
+  if p.resolve() in protected_dirs:continue
   if any(m==p.resolve() or p.resolve() in m.parents or m in p.resolve().parents for m in mounts):continue
   # Old signing keys, configuration or uploads are needed data, not disposable source.
   guarded=[p/'secrets',p/'.env',p/'uploads',p/'media',p/'storage',p/'data',p/'apps/api/.env',p/'apps/api/uploads']
@@ -123,8 +125,20 @@ def health():
  return 'ok'
 
 def safe_remove_tree(path,root,mtime):
- import shutil
+ import shutil,stat
  if root.is_symlink() or path.is_symlink() or path.parent.resolve()!=root.resolve() or not path.is_dir() or path.stat().st_mtime!=mtime:raise RuntimeError('Cleanup target changed or escaped its root')
+ # Old Mac/build archives can contain directories without owner-write permission.
+ # Touch only real directories in this already-authorized obsolete tree; never links.
+ def writable(directory):
+  st=directory.lstat()
+  if not stat.S_ISDIR(st.st_mode) or directory.is_symlink():raise RuntimeError('Not a real cleanup directory')
+  if st.st_uid==os.geteuid():directory.chmod(stat.S_IMODE(st.st_mode)|stat.S_IRUSR|stat.S_IWUSR|stat.S_IXUSR)
+  elif not os.access(directory,os.R_OK|os.W_OK|os.X_OK):raise PermissionError('Cleanup directory is owned by another account: '+str(directory))
+ writable(path)
+ for current,dirs,_ in os.walk(path,followlinks=False):
+  for name in dirs:
+   directory=Path(current)/name
+   if not directory.is_symlink():writable(directory)
  shutil.rmtree(path)
 
 def apply_cleanup(plan,base=BASE):
@@ -179,7 +193,12 @@ if __name__=='__main__':
  if len(sys.argv)>1:
   with open('/tmp/gopark-production-deploy.lock','a') as lock:
    fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-   if sys.argv[1]=='plan':
+   if sys.argv[1]=='cleanup':
+    health();plan=plan_cleanup(inventory());save_manifest(plan,BASE/'.gopark-storage-cleanup-plan.json');print('CLEANUP_PLAN '+json.dumps(plan_summary(plan)),flush=True)
+    result=apply_cleanup(plan)
+    print('CLEANUP_RESULT '+json.dumps({k:str(v) for k,v in result.items() if k not in ['diskBefore','diskAfter']}))
+    print('DISK_GIB '+json.dumps({k:str(round(v/1024**3,2)) for k,v in result['diskAfter'].items()}))
+   elif sys.argv[1]=='plan':
     health();plan=plan_cleanup(inventory());save_manifest(plan,BASE/'.gopark-storage-cleanup-plan.json');print('CLEANUP_PLAN '+json.dumps(plan_summary(plan)))
    elif sys.argv[1]=='apply':
     with open(BASE/'.gopark-storage-cleanup-plan.json') as file:plan=json.load(file)

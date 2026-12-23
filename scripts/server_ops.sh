@@ -12,6 +12,9 @@ compose() {
 }
 
 case "$OPERATION" in
+  storage-maintenance-cleanup)
+    python3 /tmp/gopark-storage-maintenance.py cleanup
+    ;;
   storage-maintenance-plan)
     python3 /tmp/gopark-storage-maintenance.py plan
     ;;

@@ -50,6 +50,15 @@ class StorageMaintenanceTest(unittest.TestCase):
   normal=self.backups/'normal';normal.mkdir()
   with self.assertRaises(RuntimeError):m.safe_remove_tree(normal,self.backups,0)
   self.assertEqual((target/'sentinel').read_text(),'keep')
+ def test_read_only_archived_directories_can_be_deleted_without_following_links(self):
+  p=self.backups/'readonly';p.mkdir();child=p/'icons';child.mkdir();(child/'._icons').write_text('obsolete')
+  keep=self.base/'outside';keep.mkdir();(keep/'sentinel').write_text('keep');(p/'link').symlink_to(keep,target_is_directory=True)
+  child.chmod(0o500);p.chmod(0o500)
+  m.safe_remove_tree(p,self.backups,p.stat().st_mtime)
+  self.assertFalse(p.exists());self.assertEqual((keep/'sentinel').read_text(),'keep')
+ def test_recent_directory_mtime_does_not_pin_an_obsolete_release(self):
+  self.data['releases'][3]['mtime']=self.now
+  self.assertIn(self.shas[3],[r['sha'] for r in m.plan_cleanup(self.data,self.base,now=self.now)['removeReleases']])
  def test_docker_nanosecond_timestamp_supported(self):
   self.assertTrue(m.older_than_hour('2020-01-01T00:00:00.123456789Z',self.now))
 
