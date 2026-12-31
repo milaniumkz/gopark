@@ -1,9 +1,9 @@
+import {countVehicleStatuses,matchesVehicleStatus} from "@gopark/contracts";
 import { Injectable } from "@nestjs/common";
 import type { DashboardOverview, DashboardSummary } from "@gopark/contracts";
 import {
   makeCarRepository,
   makeDriverRepository,
-  makeIncidentRepository,
   makeObligationRepository,
   makePaymentRepository,
   makePayoutRepository,
@@ -11,7 +11,6 @@ import {
 import type {
   CarRepository,
   DriverRepository,
-  IncidentRepository,
   ObligationRepository,
   PaymentRepository,
   PayoutRepository,
@@ -22,7 +21,6 @@ import { DriverStatusRequestPolicyService } from "../mobile-read/driver-status-r
 export class DashboardService {
   private readonly driverRepository: DriverRepository = makeDriverRepository();
   private readonly carRepository: CarRepository = makeCarRepository();
-  private readonly incidentRepository: IncidentRepository = makeIncidentRepository();
   private readonly obligationRepository: ObligationRepository = makeObligationRepository();
   private readonly paymentRepository: PaymentRepository = makePaymentRepository();
   private readonly payoutRepository: PayoutRepository = makePayoutRepository();
@@ -46,7 +44,7 @@ export class DashboardService {
 
     return {
       activeDrivers: scopedDrivers.filter((item) => effectiveStatuses[item.id] === "active").length,
-      activeCars: scopedCars.filter((item) => item.status === "assigned").length,
+      activeCars: countVehicleStatuses(scopedCars).assigned,
       debtTotal,
       pendingPayouts: pendingPayouts.filter((item) => item.status === "requested").length,
     };
@@ -58,10 +56,9 @@ export class DashboardService {
     startDate?: string | null,
     endDate?: string | null,
   ): Promise<DashboardOverview> {
-    const [scopedDrivers, scopedCars, incidents] = await Promise.all([
+    const [scopedDrivers, scopedCars] = await Promise.all([
       companyName ? this.driverRepository.listByCompany(companyName) : this.driverRepository.list(),
       companyName ? this.carRepository.listByCompany(companyName) : this.carRepository.list(),
-      companyName ? this.incidentRepository.listByCompany(companyName) : this.incidentRepository.list(),
     ]);
     const effectiveStatuses = await this.statusRequestPolicyService.getEffectiveCurrentStatuses(
       scopedDrivers.map((driver) => ({ id: driver.id, status: driver.status })),
@@ -69,59 +66,47 @@ export class DashboardService {
     );
     const periodRange = this.getPeriodRange(period, startDate, endDate);
     const scopedDriverIds = scopedDrivers.map((driver) => driver.id);
-    const [debtBase, plannedPaymentBase, payments, paidObligationsCount, unpaidObligationsCount] = await Promise.all([
-      companyName
-        ? this.obligationRepository.getOpenDueByCompanyInPeriod(companyName, periodRange.startDate, periodRange.endDate)
-        : this.obligationRepository.getOpenDueByDriversInPeriod(scopedDriverIds, periodRange.startDate, periodRange.endDate),
+    const [periodDebts, plannedPaymentBase, payments] = await Promise.all([
+      this.statusRequestPolicyService.getEffectiveDebtPolicies(scopedDrivers,this.today(),Object.fromEntries(scopedDrivers.map(d=>[d.id,d.creditBalance??0])),periodRange),
       companyName
         ? this.obligationRepository.getTotalDueByCompanyInPeriod(companyName, periodRange.startDate, periodRange.endDate)
         : this.obligationRepository.getTotalDueByDriversInPeriod(scopedDriverIds, periodRange.startDate, periodRange.endDate),
       companyName ? this.paymentRepository.listByCompany(companyName) : this.paymentRepository.list(),
-      companyName ? this.obligationRepository.countPaidByCompany(companyName) : this.obligationRepository.countPaidByDrivers(scopedDriverIds),
-      companyName ? this.obligationRepository.countUnpaidByCompany(companyName) : this.obligationRepository.countUnpaidByDrivers(scopedDriverIds),
     ]);
-    const actualPaymentBase = payments
+    const periodPayments = payments
       .filter((item) => {
         const paymentDate = (item.paymentForDate ?? item.createdAt).slice(0, 10);
         return item.status === "succeeded" && paymentDate >= periodRange.startDate && paymentDate <= periodRange.endDate;
-      })
-      .reduce((sum, item) => sum + item.appliedAmount, 0);
+      });
+    const actualPaymentBase=periodPayments.reduce((sum,item)=>sum+(item.amount??item.appliedAmount),0);
     const driverStatusCounts = scopedDrivers.reduce<Record<string, number>>((acc, item) => {
       const effectiveStatus = effectiveStatuses[item.id] ?? item.status;
       acc[effectiveStatus] = (acc[effectiveStatus] ?? 0) + 1;
       return acc;
     }, {});
-    const vehicleStatusCounts = scopedCars.reduce<Record<string, number>>((acc, item) => {
-      acc[item.status] = (acc[item.status] ?? 0) + 1;
-      return acc;
-    }, {});
-    const openAccidentKeys = new Set(
-      incidents
-        .filter((item) => item.status === "open" && (item.incidentType === "accident" || item.title.toLowerCase().includes("дтп")))
-        .map((item) => item.carId ?? item.driverId ?? item.id),
-    );
+    const fleet=countVehicleStatuses(scopedCars);
 
     return {
       plannedPayment: plannedPaymentBase,
       actualPayment: actualPaymentBase,
-      debt: debtBase,
-      overpayment: Math.max(actualPaymentBase - plannedPaymentBase, 0),
+      debt: Object.values(periodDebts).reduce((sum,value)=>sum+value.currentDebt,0),
+      overpayment: periodPayments.reduce((sum,item)=>sum+(item.unappliedAmount??0),0),
       drivers: {
         total: scopedDrivers.length,
         active: driverStatusCounts.active ?? 0,
-        paid: paidObligationsCount,
-        unpaid: unpaidObligationsCount,
+        paid: new Set(periodPayments.filter(p=>p.appliedAmount>0).map(p=>p.driverId)).size,
+        unpaid: Object.values(periodDebts).filter(p=>p.currentDebt>0).length,
         dayoff: driverStatusCounts.day_off ?? 0,
         vacation: driverStatusCounts.vacation ?? 0,
       },
       vehicles: {
-        installment: vehicleStatusCounts.assigned ?? 0,
-        office: (vehicleStatusCounts.office ?? 0) + (vehicleStatusCounts.free ?? 0),
-        customs: vehicleStatusCounts.customs ?? 0,
-        accident: Math.max(vehicleStatusCounts.accident ?? 0, openAccidentKeys.size),
-        idle: vehicleStatusCounts.idle ?? 0,
-        writtenOff: vehicleStatusCounts.written_off ?? 0,
-        sold: vehicleStatusCounts.sold ?? 0,
+        installment: fleet.assigned,
+        office: fleet.office,
+        customs: fleet.customs,
+        accident: fleet.accident,
+        idle: fleet.idle,
+        writtenOff: fleet.written_off,
+        sold: fleet.sold,
       },
     };
   }
@@ -162,7 +147,7 @@ export class DashboardService {
   ): string[] {
     return cars
       .filter((car) => (
-        car.status === "assigned"
+        matchesVehicleStatus(car,"assigned")
         && !!car.assignedDriverId
         && effectiveStatuses[car.assignedDriverId] === "active"
       ))

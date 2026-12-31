@@ -1,3 +1,4 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -64,7 +65,7 @@ function isAccidentIncident(item: ManagerIncidentItem): boolean {
 export function IncidentsPage() {
   const [searchParams] = useSearchParams();
   const { session } = useAuth();
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const api = useSectionQuery<ManagerIncidentItem[]>("incidents","occurredAt");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
   const vehiclesApi = useApiQuery<VehicleListItem[]>("cars");

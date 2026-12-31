@@ -21,3 +21,5 @@ export * from "./termination-agreement-template.js";
 export * from "./contract-city.js";
 
 export * from "./contract-print-draft.js";
+export * from "./vehicle-status.js";
+export * from "./contract-status.js";

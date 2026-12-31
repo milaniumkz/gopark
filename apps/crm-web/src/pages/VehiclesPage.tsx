@@ -1,3 +1,5 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
+import {IDLE_VEHICLE_STATUSES as idleVehicleStatuses,LINE_VEHICLE_STATUSES as lineVehicleStatuses,isOfficeReadyVehicle,matchesVehicleStatus} from "@gopark/contracts";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import {VehicleTechnicalFields} from "../ui/VehicleTechnicalFields";
@@ -140,32 +142,6 @@ function normalizeTemplateValue(value: string): string {
   return value.trim().toLowerCase().replace(/\s+/g, " ");
 }
 
-const idleVehicleStatuses = new Set(["free", "office", "idle", "maintenance", "repair", "accident", "impound", "written_off"]);
-const lineVehicleStatuses = new Set(["assigned", "active_installment"]);
-
-function isOfficeReadyVehicle(vehicle: Pick<VehicleListItem, "assignedDriverId" | "status">): boolean {
-  return !vehicle.assignedDriverId && (vehicle.status === "office" || vehicle.status === "free");
-}
-
-function matchesVehicleStatus(vehicle: VehicleListItem, selectedStatus: string): boolean {
-  if (selectedStatus === "all") {
-    return true;
-  }
-  if (selectedStatus === "office") {
-    return isOfficeReadyVehicle(vehicle);
-  }
-  if (selectedStatus === "idle") {
-    return idleVehicleStatuses.has(vehicle.status);
-  }
-  if (selectedStatus === "assigned") {
-    return lineVehicleStatuses.has(vehicle.status);
-  }
-  if (selectedStatus === "maintenance") {
-    return vehicle.status === "maintenance" || vehicle.status === "repair";
-  }
-  return vehicle.status === selectedStatus;
-}
-
 export function VehiclesPage() {
   const { makeOptions, getModelOptions } = useVehicleCatalog();
   const { session } = useAuth();
@@ -214,7 +190,7 @@ export function VehiclesPage() {
   const [presetNotice, setPresetNotice] = useState<string | null>(null);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [isBulkPanelOpen, setIsBulkPanelOpen] = useState(false);
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const vinInputRef = useRef<HTMLInputElement | null>(null);
   const quickFormRef = useRef<HTMLDivElement | null>(null);
   const api = useSectionQuery<VehicleListItem[]>("cars","createdAt");

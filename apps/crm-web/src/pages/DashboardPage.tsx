@@ -1,3 +1,5 @@
+import {matchesContractStatus,countVehicleStatuses,type ManagerStatusRequestItem} from "@gopark/contracts";
+import {dashboardListHref} from "../lib/dashboard-links";
 import {UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
 import {saveContractDraftPrint} from "../lib/save-contract-draft-print";
 import {ContractCityField} from "../ui/ContractCityField";
@@ -281,7 +283,7 @@ export function DashboardPage() {
   const [stats, setStats] = useState<DashboardOverview | null>(null);
   const [statusQueueLoading, setStatusQueueLoading] = useState(false);
   const [statusQueueError, setStatusQueueError] = useState<string | null>(null);
-  const [statusQueue, setStatusQueue] = useState<DashboardStatusQueueItem[]>([]);
+  const [allStatusQueue, setStatusQueue] = useState<DashboardStatusQueueItem[]>([]);
   const [recentStatusRequests, setRecentStatusRequests] = useState<DashboardRecentStatusRequestItem[]>([]);
   const [overdueQueue, setOverdueQueue] = useState<DashboardOverdueDriverItem[]>([]);
   const [paymentDueQueue, setPaymentDueQueue] = useState<DashboardPaymentDueDriverItem[]>([]);
@@ -342,12 +344,14 @@ export function DashboardPage() {
   const paymentPeriodRange = getDashboardPeriodRange(period);
   const [dashboardDateFrom,dashboardDateTo,setDashboardDateFrom,setDashboardDateTo]=usePagePeriod(paymentPeriodRange.startDate,paymentPeriodRange.endDate);
   const dashboardDateEnd = dashboardDateTo || dashboardDateFrom;
-  const dashboardCompanyQuery = companyFilter !== "all" ? `&companyName=${encodeURIComponent(companyFilter)}` : "";
+  const dashboardCompanyQuery = `&source=dashboard&companyName=${encodeURIComponent(companyFilter)}`;
+  const listHref=(path:string)=>dashboardListHref(path,companyFilter);
   const dashboardPeriodQuery = `paymentDateFrom=${encodeURIComponent(dashboardDateFrom)}&paymentDateTo=${encodeURIComponent(dashboardDateEnd)}${dashboardCompanyQuery}`;
   const dashboardActualPaymentsQuery = `view=actual&status=succeeded&${dashboardPeriodQuery}`;
   const dashboardDebtQuery = `status=payment_due&dueDateFrom=${encodeURIComponent(dashboardDateFrom)}&dueDateTo=${encodeURIComponent(dashboardDateEnd)}${dashboardCompanyQuery}`;
   const todayDate = getLocalDateOnly();
   const dashboardTodayDebtQuery = `status=payment_due&dueDateFrom=${encodeURIComponent(todayDate)}&dueDateTo=${encodeURIComponent(todayDate)}${dashboardCompanyQuery}`;
+  const todayOverview=useApiQuery<DashboardOverview>(`dashboard/overview?period=today&startDate=${todayDate}&endDate=${todayDate}&companyName=${encodeURIComponent(companyFilter)}`);
   const managerSummary = useApiQuery<ManagerDashboardSummary>("mobile/manager/summary");
   const effectiveDriversApi = useApiQuery<ManagerAssignedDriverItem[]>("mobile/manager/drivers");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
@@ -383,7 +387,7 @@ export function DashboardPage() {
   const driverCreditMap = new Map((driversApi.data ?? []).map((item) => [item.id, item.creditBalance]));
   const vehicleCompanyMap = new Map((vehiclesApi.data ?? []).map((item) => [item.id, item.companyName ?? ""]));
   const vehicleMap = new Map((vehiclesApi.data ?? []).map((item) => [item.id, item.plateNumber]));
-  const companies = settingsApi.data?.companies ?? [];
+  const companies = (settingsApi.data?.companies ?? []).filter(name=>!session.companyName||name===session.companyName);
   const managerOptions = (usersApi.data ?? []).filter((item) => item.role === "manager" && item.managerProfileId);
   const managerCards = managerOptions
     .filter((manager) => companyFilter === "all" || (manager.companyName ?? "") === companyFilter)
@@ -439,7 +443,22 @@ export function DashboardPage() {
     return (driverId ? driverCompanyMap.get(driverId) : "") === companyFilter
       || (carId ? vehicleCompanyMap.get(carId) : "") === companyFilter;
   };
-  const activeContracts = (contractsApi.data ?? []).filter((item) => item.status === "active");
+  const scopedVehicles=(vehiclesApi.data??[]).filter(v=>companyFilter==="all"||(v.companyName??"")===companyFilter);
+  const fleet=countVehicleStatuses(scopedVehicles);
+  const scopedDrivers=(driversApi.data??[]).filter(d=>companyFilter==="all"||(d.companyName??"")===companyFilter);
+  const scopedPayments=(paymentsApi.data??[]).filter(p=>matchesCompany(p.driverId));
+  const scopedUsers=(usersApi.data??[]).filter(u=>companyFilter==="all"||(u.companyName??"")===companyFilter);
+  const scopedNotifications=(notificationsApi.data??[]).filter(n=>matchesCompany(n.driverId));
+  const contractDriverIds=new Map((contractsApi.data??[]).map(c=>[c.id,c.driverId]));
+  const paymentDriverIds=new Map((paymentsApi.data??[]).map(p=>[p.id,p.driverId]));
+  const payoutDriverIds=new Map((payoutsApi.data??[]).map(p=>[p.id,p.driverId]));
+  const scopedEvents=(outboxApi.data??[]).filter(e=>{
+    const driverId=e.aggregateType==="driver"?e.aggregateId:e.aggregateType==="contract"?contractDriverIds.get(e.aggregateId):e.aggregateType==="payment"?paymentDriverIds.get(e.aggregateId):e.aggregateType==="payout"?payoutDriverIds.get(e.aggregateId):null;
+    return matchesCompany(driverId,e.aggregateType==="car"?e.aggregateId:null);
+  });
+  const statusQueue=useMemo(()=>allStatusQueue.filter(q=>matchesCompany(q.driverId)),[allStatusQueue,companyFilter,driversApi.data,vehiclesApi.data]);
+  const matchesContractCompany=(c:ContractListItem)=>companyFilter==="all"||(driverCompanyMap.get(c.driverId)??vehicleCompanyMap.get(c.carId)??"")===companyFilter;
+  const activeContracts = (contractsApi.data ?? []).filter((item) => item.status === "active" && matchesContractCompany(item));
   const activeContractMap = new Map(activeContracts.map((item) => [item.id, item]));
   const activeContractIds = new Set(activeContracts.map((item) => item.id));
   const activeContractRecordIdByCarId = new Map(
@@ -526,7 +545,7 @@ export function DashboardPage() {
       return leftPriority - rightPriority || left.plateNumber.localeCompare(right.plateNumber, "ru");
     })
     .slice(0, 12);
-  const openIncidents = [...(incidentsApi.data ?? [])]
+  const allOpenIncidents = [...(incidentsApi.data ?? [])]
     .filter((item) => matchesCompany(item.driverId, item.carId))
     .filter((item) => item.status === "open")
     .sort((left, right) => {
@@ -541,7 +560,8 @@ export function DashboardPage() {
       }
       return 0;
     })
-    .slice(0, 4);
+    ;
+  const openIncidents=allOpenIncidents.slice(0,4);
   const archivedIncidentsCount = (incidentsApi.data ?? []).filter((item) => item.status === "archived").length;
   const incidentsByVehicleId = new Map<string, number>();
 
@@ -560,8 +580,8 @@ export function DashboardPage() {
     [payoutsApi.data],
   );
   const requestedRecentPayouts = useMemo(
-    () => recentPayouts.filter((item) => item.status === "requested"),
-    [recentPayouts],
+    () => (payoutsApi.data??[]).filter((item) => item.status === "requested" && (companyFilter==="all" || (driverCompanyMap.get(item.driverId)??"")===companyFilter)),
+    [payoutsApi.data,driversApi.data,companyFilter],
   );
   const requestedPayoutAmountByDriverId = useMemo(() => {
     const amounts = new Map<string, number>();
@@ -1028,47 +1048,11 @@ export function DashboardPage() {
     setStatusQueueLoading(true);
     setStatusQueueError(null);
 
-    fetchJson<ManagerAssignedDriverItem[]>("mobile/manager/drivers")
-      .then(async (drivers) => {
-        const details = await Promise.all(
-          drivers.slice(0, 12).map((driver) =>
-            fetchJson<ManagerDriverDetail>(`mobile/manager/drivers/${driver.id}`).catch(() => null),
-          ),
-        );
-
-        if (cancelled) {
-          return;
-        }
-
-        const queueItems = details
-          .filter((item): item is ManagerDriverDetail => item !== null)
-          .flatMap((item) =>
-            item.recentStatusRequests
-              .filter((request) => request.status === "pending")
-              .map((request) => ({
-                driverId: item.id,
-                driverName: item.fullName,
-                requestId: request.id,
-                type: request.type,
-                period: request.period,
-              })),
-          )
-          .slice(0, 6);
-
-        const recentRequests = details
-          .filter((item): item is ManagerDriverDetail => item !== null)
-          .flatMap((item) =>
-            item.recentStatusRequests.map((request) => ({
-              driverId: item.id,
-              driverName: item.fullName,
-              requestId: request.id,
-              type: request.type,
-              period: request.period,
-              status: request.status,
-            })),
-          )
-          .slice(0, 6);
-
+    Promise.all([fetchJson<ManagerAssignedDriverItem[]>("mobile/manager/drivers"),fetchJson<ManagerStatusRequestItem[]>("mobile/manager/status-requests")])
+      .then(([drivers,requests]) => {
+        if(cancelled)return;
+        const queueItems=requests.filter(r=>r.status==="pending").map(r=>({driverId:r.driverId,driverName:r.driverName,requestId:r.id,type:r.type,period:r.period}));
+        const recentRequests=requests.slice(0,6).map(r=>({driverId:r.driverId,driverName:r.driverName,requestId:r.id,type:r.type,period:r.period,status:r.status}));
         const overdueItems = drivers
           .filter((item) => item.overdueDebt > 0)
           .sort((left, right) => right.overdueDebt - left.overdueDebt)
@@ -1461,11 +1445,11 @@ export function DashboardPage() {
         <div className="stats-grid dashboard-summary-grid dashboard-summary-grid--parkpro">
           <StatCard
             title="Автомобили"
-            value={String(vehiclesApi.data?.length ?? 0)}
-            subtitle={`На линии ${stats?.vehicles.installment ?? 0}`}
+            value={String(fleet.all)}
+            subtitle={`На линии ${fleet.assigned}`}
             tone="blue"
             icon={<CarIcon width={18} height={18} />}
-            to="/vehicles"
+            to={listHref("/vehicles?status=all")}
           />
           <StatCard
             title="К оплате"
@@ -1477,11 +1461,11 @@ export function DashboardPage() {
           />
           <StatCard
             title="Водители"
-            value={String(stats?.drivers.total ?? 0)}
-            subtitle={`Активных ${stats?.drivers.active ?? 0}`}
+            value={String(scopedDrivers.length)}
+            subtitle={`Активных ${scopedDrivers.filter(d=>(effectiveDriverMap.get(d.id)?.status??d.status)==="active").length}`}
             tone="purple"
             icon={<DriversIcon width={18} height={18} />}
-            to="/drivers"
+            to={listHref("/drivers?status=all")}
           />
           <StatCard
             title="Начислено"
@@ -1489,7 +1473,7 @@ export function DashboardPage() {
             subtitle="Начислено за период"
             tone="blue"
             icon={<FinanceIcon width={18} height={18} />}
-            to={`/payments?${dashboardActualPaymentsQuery}`}
+            to={`/payments?view=charges&${dashboardPeriodQuery}`}
           />
           <StatCard
             title="Фактические выплаты"
@@ -1501,7 +1485,7 @@ export function DashboardPage() {
           />
           <StatCard
             title="Сегодня"
-            value={formatCurrency(managerSummary.data?.dueTodayAmount ?? 0)}
+            value={formatCurrency(todayOverview.data?.debt ?? 0)}
             subtitle="К оплате сегодня"
             tone="orange"
             icon={<WalletIcon width={18} height={18} />}
@@ -1509,10 +1493,10 @@ export function DashboardPage() {
           />
         </div>
         <div className="dashboard-shortcuts" aria-label="Быстрые разделы">
-          <Link className="dashboard-shortcut dashboard-shortcut--blue" to="/drivers">
+          <Link className="dashboard-shortcut dashboard-shortcut--blue" to={listHref("/drivers?status=all")}>
             <DriversIcon width={20} height={20} />
             <span>Водители</span>
-            <strong>{stats?.drivers.total ?? 0}</strong>
+            <strong>{scopedDrivers.length}</strong>
           </Link>
           <Link className="dashboard-shortcut dashboard-shortcut--green" to={`/payments?${dashboardActualPaymentsQuery}`}>
             <PaymentsIcon width={20} height={20} />
@@ -1524,104 +1508,104 @@ export function DashboardPage() {
             <span>К оплате</span>
             <strong>{formatCurrency(stats?.debt ?? 0)}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--purple" to="/financial-ops?action=credit-writeoff&source=dashboard">
+          <Link className="dashboard-shortcut dashboard-shortcut--purple" to={`/payments?view=actual&status=succeeded&creditOnly=1&${dashboardPeriodQuery}`}>
             <WalletIcon width={20} height={20} />
             <span>Остаток</span>
             <strong>{formatCurrency(stats?.overpayment ?? 0)}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--blue" to="/vehicles">
+          <Link className="dashboard-shortcut dashboard-shortcut--blue" to={listHref("/vehicles?status=all")}>
             <CarIcon width={20} height={20} />
             <span>Авто</span>
-            <strong>{vehiclesApi.data?.length ?? 0}</strong>
+            <strong>{fleet.all}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--green" to="/vehicles?status=office">
+          <Link className="dashboard-shortcut dashboard-shortcut--green" to={listHref("/vehicles?status=office")}>
             <CarIcon width={20} height={20} />
             <span>В офисе</span>
-            <strong>{stats?.vehicles.office ?? 0}</strong>
+            <strong>{fleet.office}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--green" to="/vehicles?status=assigned">
+          <Link className="dashboard-shortcut dashboard-shortcut--green" to={listHref("/vehicles?status=assigned")}>
             <CarIcon width={20} height={20} />
             <span>На линии</span>
-            <strong>{stats?.vehicles.installment ?? 0}</strong>
+            <strong>{fleet.assigned}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--red" to="/vehicles?status=accident">
+          <Link className="dashboard-shortcut dashboard-shortcut--red" to={listHref("/vehicles?status=accident")}>
             <IncidentIcon width={20} height={20} />
             <span>ДТП</span>
-            <strong>{stats?.vehicles.accident ?? 0}</strong>
+            <strong>{fleet.accident}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--orange" to="/service?view=operations">
+          <Link className="dashboard-shortcut dashboard-shortcut--orange" to={listHref("/vehicles?status=maintenance")}>
             <CarIcon width={20} height={20} />
             <span>Ремонт</span>
-            <strong>{(vehiclesApi.data ?? []).filter((item) => item.status === "maintenance" || item.status === "repair").length}</strong>
+            <strong>{fleet.maintenance}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--orange" to="/vehicles?status=idle">
+          <Link className="dashboard-shortcut dashboard-shortcut--orange" to={listHref("/vehicles?status=idle")}>
             <CarIcon width={20} height={20} />
             <span>Простой</span>
-            <strong>{stats?.vehicles.idle ?? 0}</strong>
+            <strong>{fleet.idle}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--red" to="/vehicles?status=impound">
+          <Link className="dashboard-shortcut dashboard-shortcut--red" to={listHref("/vehicles?status=impound")}>
             <CarIcon width={20} height={20} />
             <span>Штрафстоянка</span>
-            <strong>{(vehiclesApi.data ?? []).filter((item) => item.status === "impound").length}</strong>
+            <strong>{fleet.impound}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--slate" to="/vehicles?status=written_off">
+          <Link className="dashboard-shortcut dashboard-shortcut--slate" to={listHref("/vehicles?status=written_off")}>
             <CarIcon width={20} height={20} />
             <span>Списанные</span>
-            <strong>{stats?.vehicles.writtenOff ?? 0}</strong>
+            <strong>{fleet.written_off}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--blue" to="/contracts?status=active">
+          <Link className="dashboard-shortcut dashboard-shortcut--blue" to={listHref("/contracts?status=active")}>
             <ContractsIcon width={20} height={20} />
             <span>Договоры</span>
             <strong>{activeContracts.length}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--slate" to="/contracts?status=terminated">
+          <Link className="dashboard-shortcut dashboard-shortcut--slate" to={listHref("/contracts?status=terminated")}>
             <ContractsIcon width={20} height={20} />
             <span>Расторгнутые</span>
-            <strong>{(contractsApi.data ?? []).filter((item) => item.status === "terminated").length}</strong>
+            <strong>{(contractsApi.data ?? []).filter((item) => matchesContractStatus(item,"terminated") && matchesContractCompany(item)).length}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--red" to="/incidents?view=operations">
+          <Link className="dashboard-shortcut dashboard-shortcut--red" to={listHref("/incidents?view=operations")}>
             <IncidentIcon width={20} height={20} />
             <span>Инциденты</span>
-            <strong>{openIncidents.length}</strong>
+            <strong>{allOpenIncidents.length}</strong>
           </Link>
-          <Link className="dashboard-shortcut dashboard-shortcut--orange" to="/support">
+          <Link className="dashboard-shortcut dashboard-shortcut--orange" to={listHref("/support?status=pending")}>
             <ShieldIcon width={20} height={20} />
             <span>Запросы</span>
             <strong>{statusQueue.length}</strong>
           </Link>
           {canOpenPayments ? (
-            <Link className="dashboard-shortcut dashboard-shortcut--green" to="/payments">
+            <Link className="dashboard-shortcut dashboard-shortcut--green" to={listHref("/payments")}>
               <PaymentsIcon width={20} height={20} />
               <span>Платежи</span>
-              <strong>{paymentsApi.data?.length ?? 0}</strong>
+              <strong>{scopedPayments.length}</strong>
             </Link>
           ) : null}
           {hasCrmAccess(session.requestUserRole, "payouts") ? (
-            <Link className="dashboard-shortcut dashboard-shortcut--purple" to="/payouts?status=requested">
+            <Link className="dashboard-shortcut dashboard-shortcut--purple" to={listHref("/payouts?status=requested")}>
               <FinanceIcon width={20} height={20} />
               <span>Выводы</span>
               <strong>{requestedRecentPayouts.length}</strong>
             </Link>
           ) : null}
           {canOpenNotifications ? (
-            <Link className="dashboard-shortcut dashboard-shortcut--blue" to="/notifications">
+            <Link className="dashboard-shortcut dashboard-shortcut--blue" to={listHref("/notifications")}>
               <ShieldIcon width={20} height={20} />
               <span>Уведомления</span>
-              <strong>{notificationsApi.data?.length ?? 0}</strong>
+              <strong>{scopedNotifications.length}</strong>
             </Link>
           ) : null}
           {canOpenOutbox ? (
-            <Link className="dashboard-shortcut dashboard-shortcut--slate" to="/outbox">
+            <Link className="dashboard-shortcut dashboard-shortcut--slate" to={listHref("/outbox")}>
               <ShieldIcon width={20} height={20} />
               <span>События</span>
-              <strong>{outboxApi.data?.length ?? 0}</strong>
+              <strong>{scopedEvents.length}</strong>
             </Link>
           ) : null}
           {canOpenUsers ? (
-            <Link className="dashboard-shortcut dashboard-shortcut--blue" to="/users">
+            <Link className="dashboard-shortcut dashboard-shortcut--blue" to={listHref("/users?role=all")}>
               <ShieldIcon width={20} height={20} />
               <span>Пользователи</span>
-              <strong>{usersApi.data?.length ?? 0}</strong>
+              <strong>{scopedUsers.length}</strong>
             </Link>
           ) : null}
           {canOpenSettings ? (
@@ -1650,7 +1634,7 @@ export function DashboardPage() {
                 <Link
                   key={manager.id}
                   className="hero-inline-metric hero-inline-metric--button"
-                  to={`/drivers?managerId=${encodeURIComponent(manager.managerProfileId)}`}
+                  to={listHref(`/drivers?status=all&managerId=${encodeURIComponent(manager.managerProfileId)}`)}
                 >
                   <span>{manager.managerLevel === "senior" ? "Старший бригадир" : "Бригадир"}</span>
                   <strong>{manager.displayName}</strong>
@@ -1670,7 +1654,7 @@ export function DashboardPage() {
             subtitle="Начислено за период"
             tone="blue"
             icon={<FinanceIcon width={18} height={18} />}
-            to={`/payments?${dashboardActualPaymentsQuery}`}
+            to={`/payments?view=charges&${dashboardPeriodQuery}`}
           />
           <StatCard
             title="Фактические выплаты"

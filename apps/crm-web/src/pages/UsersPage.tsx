@@ -1,7 +1,8 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
+import { Link,useSearchParams } from "react-router-dom";
 import { useApiQuery } from "../hooks/useApiQuery";
 import { useApiMutation } from "../hooks/useApiMutation";
 import { patchJson } from "../lib/api";
@@ -28,6 +29,7 @@ import type {
 } from "@gopark/contracts";
 
 export function UsersPage() {
+  const [searchParams]=useSearchParams();
   const userListRef=useRef<HTMLElement>(null);
   const [roleNavigationVersion,setRoleNavigationVersion]=useState(0);
   function openRoleUsers(role:string){
@@ -39,9 +41,9 @@ export function UsersPage() {
     userListRef.current?.scrollIntoView({block:"start",behavior:"smooth"});
     userListRef.current?.focus({preventScroll:true});
   },[roleNavigationVersion]);
-  const [companyFilter, setCompanyFilter] = useState("all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter("all");
   const [query, setQuery] = useState("");
-  const [roleFilter, setRoleFilter] = useState("manager");
+  const [roleFilter, setRoleFilter] = useState(searchParams.get("role")??"manager");
   const [statusFilter, setStatusFilter] = useState("all");
   const [mfaFilter, setMfaFilter] = useState("all");
   const [sortKey, setSortKey] = useState("name_asc");
