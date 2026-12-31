@@ -12,6 +12,19 @@ compose() {
 }
 
 case "$OPERATION" in
+  dashboard-counter-diagnostic)
+    cat "$BASE/gopark-current-sha"
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec -i gopark-api node --input-type=module <<'DASHBOARDJS'
+import'./apps/api/node_modules/reflect-metadata/Reflect.js';
+const{makeCarRepository,makeDriverRepository,makeIncidentRepository,makePayoutRepository}=await import('./apps/api/dist/apps/api/src/common/application/repository.factory.js');
+const{DashboardService}=await import('./apps/api/dist/apps/api/src/modules/dashboard/dashboard.service.js');
+const cars=await makeCarRepository().list(),drivers=await makeDriverRepository().list(),incidents=await makeIncidentRepository().list(),payouts=await makePayoutRepository().list();
+const group=(rows,key)=>rows.reduce((o,r)=>(o[r[key]]=(o[r[key]]||0)+1,o),{});
+const overview=await new DashboardService().getOverview('today');
+console.log(JSON.stringify({dashboard:overview,vehicleStatuses:group(cars,'status'),driverStatuses:group(drivers,'status'),vehicleList:{all:cars.length,accident:cars.filter(c=>c.status==='accident').length,idle:cars.filter(c=>['free','office','idle','maintenance','repair','accident','impound','written_off'].includes(c.status)).length,office:cars.filter(c=>!c.assignedDriverId&&['free','office'].includes(c.status)).length,line:cars.filter(c=>['assigned','active_installment'].includes(c.status)).length,repair:cars.filter(c=>['maintenance','repair'].includes(c.status)).length,withoutDriver:cars.filter(c=>!c.assignedDriverId).length},incidents:{all:incidents.length,open:incidents.filter(i=>i.status==='open').length,openAccident:incidents.filter(i=>i.status==='open'&&(i.incidentType==='accident'||i.title.toLowerCase().includes('дтп'))).length},payouts:{all:payouts.length,requested:payouts.filter(p=>p.status==='requested').length}}));
+DASHBOARDJS
+    ;;
   contract-preliminary-preview-diagnostic)
     test "$(cat "$BASE/gopark-current-sha")" = 549099e32bf041ee6e62f21010d64348e7be13e7
     cat "$BASE/gopark-current-sha"
