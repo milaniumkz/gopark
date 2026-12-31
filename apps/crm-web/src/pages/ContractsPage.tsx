@@ -1,3 +1,5 @@
+import {matchesContractStatus} from "@gopark/contracts";
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {UNSAVED_CONTRACT_NUMBER,type ContractPrintDraftInput} from "@gopark/contracts";
 import {saveContractDraftPrint} from "../lib/save-contract-draft-print";
 import {ContractCityField} from "../ui/ContractCityField";
@@ -155,7 +157,7 @@ export function ContractsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState(searchParams.get("status") ?? "active");
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const [driverId, setDriverId] = useState("");
   const [carId, setCarId] = useState("");
   const [driverMode, setDriverMode] = useState<"existing" | "new">("existing");
@@ -301,14 +303,7 @@ export function ContractsPage() {
       const matchesQuery =
         !normalizedQuery ||
         `${item.contractNumber} ${driverLabel} ${companyLabel}`.toLowerCase().includes(normalizedQuery);
-      const matchesStatus =
-        statusFilter === "all"
-          ? true
-          : statusFilter === "bought_out"
-            ? item.status === "closed"
-            : statusFilter === "terminated"
-              ? item.status === "terminated" || item.status === "defaulted"
-              : item.status === statusFilter;
+      const matchesStatus = matchesContractStatus(item,statusFilter);
       const matchesCompany = companyFilter === "all" ? true : companyLabel === companyFilter;
       return matchesQuery && matchesStatus && matchesCompany;
     });

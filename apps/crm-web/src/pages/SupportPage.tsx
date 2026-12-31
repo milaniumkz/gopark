@@ -1,9 +1,11 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {usePagePeriod,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type {
   DriverListItem,
+  ManagerStatusRequestItem,
   ManagerAssignedDriverItem,
   ManagerDriverDetail,
   UserAdminListItem,
@@ -63,11 +65,11 @@ export function SupportPage() {
   const { session } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const urlTheme = searchParams.get("theme");
   const initialTheme = SUPPORT_THEME_OPTIONS.some((item) => item.value === urlTheme) ? urlTheme ?? "all" : "all";
   const [theme, setTheme] = useState(initialTheme);
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState(searchParams.get("status")??"all");
   const [managerId, setManagerId] = useState("all");
   const [dateFrom,dateTo,setDateFrom,setDateTo]=usePagePeriod("","");
   const [rows, setRows] = useState<SupportRow[]>([]);
@@ -98,33 +100,13 @@ export function SupportPage() {
     setLoading(true);
     setError(null);
 
-    fetchJson<ManagerAssignedDriverItem[]>("mobile/manager/drivers")
-      .then(async (drivers) => {
-        const details = await Promise.all(
-          drivers.map((driver) =>
-            fetchJson<ManagerDriverDetail>(`mobile/manager/drivers/${driver.id}`).catch(() => null),
-          ),
-        );
-
-        if (cancelled) {
-          return;
-        }
-
-        const nextRows = details
-          .filter((item): item is ManagerDriverDetail => item !== null)
-          .flatMap((detail) =>
-            detail.recentStatusRequests.map((request) => ({
-              driverId: detail.id,
-              driverName: detail.fullName,
-              requestId: request.id,
-              type: request.type,
-              status: request.status,
-              period: request.period,
-              startDate: extractPeriodStart(request.period),
-              managerId: detail.managerId,
-              managerLabel: detail.managerId ? (managerMap.get(detail.managerId) ?? "Бригадир не указан") : "Бригадир не указан",
-            })),
-          )
+    fetchJson<ManagerStatusRequestItem[]>("mobile/manager/status-requests")
+      .then((requests) => {
+        if(cancelled)return;
+        const nextRows=requests.map(request=>{
+          const driver=drivers.find(d=>d.id===request.driverId);
+          return {driverId:request.driverId,driverName:request.driverName,requestId:request.id,type:request.type,status:request.status,period:request.period,startDate:extractPeriodStart(request.period),managerId:driver?.managerId??null,managerLabel:request.managerName??(driver?.managerId?managerMap.get(driver.managerId):null)??"Бригадир не указан"};
+        })
           .sort((left, right) => {
             const leftDate = left.startDate ?? "";
             const rightDate = right.startDate ?? "";
@@ -147,7 +129,7 @@ export function SupportPage() {
     return () => {
       cancelled = true;
     };
-  }, [managerMap]);
+  }, [managerMap,drivers]);
 
   const filteredRows = useMemo(() => {
     return rows.filter((item) => {

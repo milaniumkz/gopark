@@ -1,3 +1,4 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePagePeriod,useSectionWorkbook} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -233,7 +234,7 @@ function ServiceWorkshopPage({
       resultsRef.current?.focus({ preventScroll: true });
     }
   }, [metricVersion]);
-  const [company, setCompany] = useState(session.companyName || "all");
+  const [company, setCompany] = useListCompanyFilter(session.companyName || "all");
   const [caseType, setCaseType] = useState("all");
   const [kind, setKind] = useState("all");
   const [managerFilter, setManagerFilter] = useState("");

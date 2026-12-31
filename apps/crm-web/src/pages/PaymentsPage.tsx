@@ -10,6 +10,7 @@ import { EmptyStatePanel } from "../ui/EmptyStatePanel";
 import { ReadOnlyNotice } from "../ui/ReadOnlyNotice";
 import { downloadCsvTable, formatCurrency, formatDateOnly, formatDateTime, formatShortId, getPaymentProviderLabel, getPaymentStatusLabel, getStatusTone } from "../lib/utils";
 import type {
+  DashboardOverview,
   ClearPaymentCalendarDayOverrideDto,
   ContractListItem,
   DriverListItem,
@@ -50,6 +51,11 @@ function getPaymentDateOnly(item: Pick<PaymentListItem, "paymentForDate" | "crea
   return (item.paymentForDate ?? item.createdAt).slice(0, 10);
 }
 
+function ChargePeriodSummary({from,to,company}:{from:string;to:string;company:string}){
+ const summary=useApiQuery<DashboardOverview>(`dashboard/overview?period=today&startDate=${encodeURIComponent(from)}&endDate=${encodeURIComponent(to||from)}&companyName=${encodeURIComponent(company)}`);
+ return <AsyncState loading={summary.loading} error={summary.error}><div className="stats-grid"><StatCard title="Начислено за период" value={formatCurrency(summary.data?.plannedPayment??0)} subtitle="Начисленные обязательства, включая уже оплаченные"/><StatCard title="К оплате за период" value={formatCurrency(summary.data?.debt??0)} subtitle="Неоплаченная часть начислений"/></div></AsyncState>;
+}
+
 export function PaymentsPage() {
   const { session } = useAuth();
   const [searchParams] = useSearchParams();
@@ -61,7 +67,7 @@ export function PaymentsPage() {
   const [companyFilter, setCompanyFilter] = useState(searchParams.get("companyName") ?? session.companyName?.trim() ?? "all");
   const [providerFilter, setProviderFilter] = useState<"all" | string>("all");
   const [statusFilter, setStatusFilter] = useState<"all" | string>(searchParams.get("status") ?? "all");
-  const [creditOnly, setCreditOnly] = useState(false);
+  const [creditOnly, setCreditOnly] = useState(searchParams.get("creditOnly")==="1");
   const [query, setQuery] = useState("");
   const api = useApiQuery<PaymentListItem[]>("payments");
   const driversApi = useApiQuery<DriverListItem[]>("drivers");
@@ -122,6 +128,7 @@ export function PaymentsPage() {
     setPaymentDateTo(searchParams.get("paymentDateTo") ?? searchParams.get("paymentDateFrom") ?? "");
     setCompanyFilter(searchParams.get("companyName") ?? session.companyName?.trim() ?? "all");
     setStatusFilter(searchParams.get("status") ?? "all");
+    setCreditOnly(searchParams.get("creditOnly")==="1");
   }, [searchParams, session.companyName]);
   const calendarOverrideMap = useMemo(() => {
     return new Map((calendarOverridesApi.data ?? []).map((item) => [`${item.driverId}:${item.date}`, item]));
@@ -348,6 +355,7 @@ export function PaymentsPage() {
           <ReadOnlyNotice message="Для этой роли доступен только просмотр платежей." />
         )}
       </div>
+      {paymentsView==="charges"?<ChargePeriodSummary from={paymentDateFrom} to={paymentDateTo} company={companyFilter}/>:null}
       <div className="stats-grid">
         <StatCard
           title="Всего платежей"

@@ -1,3 +1,5 @@
+import {useLocation} from "react-router-dom";
+import {dashboardNavigationPeriod} from "../lib/dashboard-links";
 import {createContext,useCallback,useContext,useEffect,useMemo,useRef,useState,type MutableRefObject,type ReactNode} from "react";
 import {DateRangePicker} from "./DateRangePicker";
 import {useApiQuery} from "../hooks/useApiQuery";
@@ -7,7 +9,9 @@ type Dataset={title:string;rows:unknown[];workbook?:()=>Promise<import("xlsx").W
 type Value={initialized:boolean;scope:string;period:SectionPeriod;setPeriod:(update:(old:SectionPeriod)=>SectionPeriod)=>void;register:(key:symbol,dataset:Dataset|null)=>void;datasets:MutableRefObject<Map<symbol,Dataset>>};
 const Context=createContext<Value|null>(null);
 export function SectionPeriodProvider({scope,children}:{scope:string;children:ReactNode}){
+ const location=useLocation();
  const [periods,setPeriods]=useState<Record<string,SectionPeriod>>({});const datasets=useRef(new Map<symbol,Dataset>());
+ useEffect(()=>{const incoming=dashboardNavigationPeriod(location.search);if(incoming)setPeriods(old=>({...old,[scope]:incoming}));},[scope,location.key]);
  const setPeriod=useCallback((update:(old:SectionPeriod)=>SectionPeriod)=>setPeriods(old=>({...old,[scope]:update(old[scope]??{from:"",to:""})})),[scope]);
  const register=useCallback((key:symbol,dataset:Dataset|null)=>{if(dataset)datasets.current.set(key,dataset);else datasets.current.delete(key);},[]);
  const period=periods[scope]??{from:"",to:""};

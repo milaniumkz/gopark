@@ -1,3 +1,4 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useEffect, useMemo, useState } from "react";
@@ -17,7 +18,7 @@ import { DriversIcon, FinanceIcon, ShieldIcon, WalletIcon } from "../ui/CrmIcons
 export function PayoutsPage() {
   const { session } = useAuth();
   const [searchParams] = useSearchParams();
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const [statusFilter, setStatusFilter] = useState<"all" | string>(searchParams.get("status") ?? "all");
   const [query, setQuery] = useState("");
   const [approvalMessage, setApprovalMessage] = useState<string | null>(null);

@@ -1,3 +1,4 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useState } from "react";
@@ -15,7 +16,7 @@ import type { DriverListItem, NotificationListItem, UserAdminListItem } from "@g
 
 export function NotificationsPage() {
   const { session } = useAuth();
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const [statusFilter, setStatusFilter] = useState<"all" | string>("all");
   const [channelFilter, setChannelFilter] = useState<"all" | string>("all");
   const [templateFilter, setTemplateFilter] = useState<"all" | string>("all");

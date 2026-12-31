@@ -1,3 +1,4 @@
+import {useListCompanyFilter} from "../hooks/useListCompanyFilter";
 import {usePeriodSelectionReset} from "../ui/SectionPeriod";
 import {useSectionQuery,useSectionExport} from "../ui/SectionPeriod";
 import { useState } from "react";
@@ -90,7 +91,7 @@ function getOutboxLinks(item: OutboxEvent): Array<{ to: string; label: string }>
 
 export function OutboxPage() {
   const { session } = useAuth();
-  const [companyFilter, setCompanyFilter] = useState(session.companyName?.trim() || "all");
+  const [companyFilter, setCompanyFilter] = useListCompanyFilter(session.companyName?.trim() || "all");
   const [statusFilter, setStatusFilter] = useState<"all" | string>("all");
   const [aggregateFilter, setAggregateFilter] = useState<"all" | string>("all");
   const [topicFilter, setTopicFilter] = useState<"all" | string>("all");
