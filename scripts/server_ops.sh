@@ -12,6 +12,33 @@ compose() {
 }
 
 case "$OPERATION" in
+  dashboard-list-verification)
+    test "$(cat "$BASE/gopark-current-sha")" = caa9ec23331b1c1b8ebf75dd1fce2f71b7e70f78
+    cat "$BASE/gopark-current-sha"
+    docker inspect --format '{{.Name}} {{.Config.Image}} running={{.State.Running}}' gopark-api gopark-worker gopark-crm-web
+    curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
+    docker exec -i gopark-api node --input-type=module <<'PARITYJS'
+import'./apps/api/node_modules/reflect-metadata/Reflect.js';
+const{makeCarRepository,makeDriverRepository,makePaymentRepository,makeObligationRepository}=await import('./apps/api/dist/apps/api/src/common/application/repository.factory.js');
+const{DashboardService}=await import('./apps/api/dist/apps/api/src/modules/dashboard/dashboard.service.js');
+const{DriverStatusRequestPolicyService}=await import('./apps/api/dist/apps/api/src/modules/mobile-read/driver-status-request-policy.service.js');
+const cars=await makeCarRepository().list(),drivers=await makeDriverRepository().list(),payments=await makePaymentRepository().list();
+const today=new Date().toISOString().slice(0,10),service=new DashboardService(),policy=new DriverStatusRequestPolicyService();
+const companies=[null,...new Set([...cars,...drivers].map(r=>r.companyName).filter(Boolean))];
+for(const[scope,company]of companies.entries()){
+ const cs=company?cars.filter(c=>c.companyName===company):cars,ds=company?drivers.filter(d=>d.companyName===company):drivers;
+ const ps=company?await makePaymentRepository().listByCompany(company):payments;
+ const selected=ps.filter(p=>p.status==='succeeded'&&(p.paymentForDate??p.createdAt).slice(0,10)===today);
+ const result=await service.getOverview('today',company,today,today);
+ const expected={installment:cs.filter(c=>['assigned','active_installment'].includes(c.status)).length,office:cs.filter(c=>!c.assignedDriverId&&['office','free'].includes(c.status)).length,customs:cs.filter(c=>c.status==='customs').length,accident:cs.filter(c=>c.status==='accident').length,idle:cs.filter(c=>['free','office','idle','maintenance','repair','accident','impound','written_off'].includes(c.status)).length,writtenOff:cs.filter(c=>c.status==='written_off').length,sold:cs.filter(c=>c.status==='sold').length};
+ const debt=await policy.getEffectiveDebtPolicies(ds,today,Object.fromEntries(ds.map(d=>[d.id,d.creditBalance??0])),{startDate:today,endDate:today});
+ const planned=company?await makeObligationRepository().getTotalDueByCompanyInPeriod(company,today,today):await makeObligationRepository().getTotalDueByDriversInPeriod(ds.map(d=>d.id),today,today);
+ const checks={fleet:JSON.stringify(result.vehicles)===JSON.stringify(expected),drivers:result.drivers.total===ds.length,received:result.actualPayment===selected.reduce((n,p)=>n+(p.amount??p.appliedAmount),0),credit:result.overpayment===selected.reduce((n,p)=>n+(p.unappliedAmount??0),0),debt:result.debt===Object.values(debt).reduce((n,p)=>n+p.currentDebt,0),charged:result.plannedPayment===planned,payingDrivers:result.drivers.paid===new Set(selected.filter(p=>p.appliedAmount>0).map(p=>p.driverId)).size,debtorDrivers:result.drivers.unpaid===Object.values(debt).filter(p=>p.currentDebt>0).length};
+ console.log(JSON.stringify({scope,vehicles:expected,checks}));
+ if(Object.values(checks).some(v=>!v))throw Error('Dashboard/list parity failed');
+}
+PARITYJS
+    ;;
   dashboard-counter-diagnostic)
     cat "$BASE/gopark-current-sha"
     curl --max-time 15 -fsS http://127.0.0.1:3000/api/health
